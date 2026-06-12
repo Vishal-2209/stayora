@@ -11,3 +11,9 @@ class MealViewSet(viewsets.ModelViewSet):
     permission_classes = [IsAuthenticated, IsOwnerOrManager]
     filter_backends = [DjangoFilterBackend]
     filterset_fields = ['pg', 'time_slot']
+
+    def get_queryset(self):
+        queryset = Meal.objects.all().order_by('time_slot')
+        if self.request.user.role == 'OWNER':
+            return queryset
+        return queryset.filter(pg_id=self.request.user.pg_id)

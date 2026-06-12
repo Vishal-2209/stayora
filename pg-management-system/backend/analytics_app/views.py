@@ -9,6 +9,8 @@ import math
 @permission_classes([IsStaffOrChef])
 def meal_prediction(request):
     pg_id = request.query_params.get('pg_id')
+    if request.user.role != 'OWNER':
+        pg_id = request.user.pg_id
     today = timezone.now().date()
     
     qs = MealAnalyticsLog.objects.filter(
@@ -35,6 +37,8 @@ def meal_prediction(request):
 @permission_classes([IsStaffOrChef])
 def dashboard_stats(request):
     pg_id = request.query_params.get('pg_id')
+    if request.user.role != 'OWNER':
+        pg_id = request.user.pg_id
     today = timezone.now().date()
     
     from residents.models import Resident
@@ -57,6 +61,8 @@ def dashboard_stats(request):
     
     # 2. Low Stock Alerts
     low_stock_items = InventoryItem.objects.filter(current_stock__lt=models.F('minimum_stock'))
+    if pg_id:
+        low_stock_items = low_stock_items.filter(pg_id=pg_id)
     low_stock_count = low_stock_items.count()
     
     # 3. Weekly Attendance Trend

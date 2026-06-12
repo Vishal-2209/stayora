@@ -9,11 +9,22 @@ class InventoryItemViewSet(viewsets.ModelViewSet):
     serializer_class = InventoryItemSerializer
     permission_classes = [IsAuthenticated, IsStaffOrChef]
 
+    def get_queryset(self):
+        queryset = InventoryItem.objects.all().order_by('name')
+        if self.request.user.role == 'OWNER':
+            return queryset
+        return queryset.filter(pg_id=self.request.user.pg_id)
+
 class ConsumptionRuleViewSet(viewsets.ModelViewSet):
-    queryset = ConsumptionRule.objects.all().select_related('meal', 'inventory_item')
     serializer_class = ConsumptionRuleSerializer
     permission_classes = [IsAuthenticated, IsStaffOrChef]
     filterset_fields = ['meal', 'inventory_item']
+
+    def get_queryset(self):
+        queryset = ConsumptionRule.objects.all().select_related('meal', 'inventory_item')
+        if self.request.user.role == 'OWNER':
+            return queryset
+        return queryset.filter(inventory_item__pg_id=self.request.user.pg_id)
 
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
@@ -24,6 +35,8 @@ import math
 @permission_classes([IsAuthenticated, IsStaffOrChef])
 def food_requirements(request):
     pg_id = request.query_params.get('pg_id')
+    if request.user.role != 'OWNER':
+        pg_id = request.user.pg_id
     meal_id = request.query_params.get('meal_id')
     
     if not meal_id:

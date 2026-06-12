@@ -2,6 +2,7 @@ from django.db import models
 from meals.models import Meal
 
 class InventoryItem(models.Model):
+    pg = models.ForeignKey('pgs.PG', on_delete=models.CASCADE, related_name='inventory_items', null=True, blank=True)
     name = models.CharField(max_length=255)
     unit = models.CharField(max_length=50, help_text="e.g., kg, liters, units")
     current_stock = models.FloatField(default=0.0)

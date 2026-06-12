@@ -15,6 +15,11 @@ class ResidentViewSet(viewsets.ModelViewSet):
     search_fields = ['name', 'phone', 'email']
     filterset_fields = ['status', 'room', 'room__pg']
 
+    def get_queryset(self):
+        if self.request.user.role == 'OWNER':
+            return Resident.objects.all()
+        return Resident.objects.filter(room__pg_id=self.request.user.pg_id)
+
     @action(detail=True, methods=['post'])
     def upload_image(self, request, pk=None):
         resident = self.get_object()

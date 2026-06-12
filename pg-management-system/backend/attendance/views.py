@@ -14,9 +14,14 @@ from core.permissions import IsOwnerOrManager
 from analytics_app.models import MealAnalyticsLog
 
 class AttendanceViewSet(viewsets.ReadOnlyModelViewSet):
-    queryset = Attendance.objects.all().order_by('-timestamp')
     serializer_class = AttendanceSerializer
     permission_classes = [IsAuthenticated, IsOwnerOrManager]
+
+    def get_queryset(self):
+        queryset = Attendance.objects.all().order_by('-timestamp')
+        if self.request.user.role == 'OWNER':
+            return queryset
+        return queryset.filter(resident__room__pg_id=self.request.user.pg_id)
 
 def cosine_similarity(vec1, vec2):
     v1 = np.array(vec1)
@@ -27,6 +32,8 @@ def cosine_similarity(vec1, vec2):
 @permission_classes([IsAuthenticated])
 def recognize_face(request):
     pg_id = request.data.get('pg_id')
+    if request.user.role != 'OWNER':
+        pg_id = request.user.pg_id
     image_file = request.FILES.get('image')
     
     if not pg_id or not image_file:
@@ -74,6 +81,8 @@ def recognize_face(request):
 @permission_classes([IsAuthenticated, IsOwnerOrManager])
 def mark_attendance(request):
     pg_id = request.data.get('pg_id')
+    if request.user.role != 'OWNER':
+        pg_id = request.user.pg_id
     image_file = request.FILES.get('image')
     scan_type = request.data.get('scan_type', 'ENTRY')
     meal_type = request.data.get('meal_type', None)

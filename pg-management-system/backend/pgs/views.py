@@ -9,14 +9,26 @@ class PGViewSet(viewsets.ModelViewSet):
     serializer_class = PGSerializer
     permission_classes = [IsAuthenticated, IsOwnerOrManager]
 
+    def get_queryset(self):
+        if self.request.user.role == 'OWNER':
+            return PG.objects.all()
+        return PG.objects.filter(id=self.request.user.pg_id)
+
 class RoomViewSet(viewsets.ModelViewSet):
     queryset = Room.objects.all()
     serializer_class = RoomSerializer
     permission_classes = [IsAuthenticated, IsOwnerOrManager]
 
     def get_queryset(self):
-        queryset = Room.objects.all()
+        if self.request.user.role == 'OWNER':
+            queryset = Room.objects.all()
+        else:
+            queryset = Room.objects.filter(pg_id=self.request.user.pg_id)
+            
         pg_id = self.request.query_params.get('pg', None)
         if pg_id is not None:
+            # For non-owners, they can only filter for their own PG anyway
+            if self.request.user.role != 'OWNER' and str(pg_id) != str(self.request.user.pg_id):
+                return queryset.none()
             queryset = queryset.filter(pg_id=pg_id)
         return queryset
