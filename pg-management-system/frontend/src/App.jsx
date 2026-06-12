@@ -1,0 +1,66 @@
+import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import AuthLayout from './layouts/AuthLayout';
+import DashboardLayout from './layouts/DashboardLayout';
+import LoginPage from './pages/LoginPage';
+import DashboardPage from './pages/DashboardPage';
+import PGList from './pages/pgs/PGList';
+import PGForm from './pages/pgs/PGForm';
+import PGRooms from './pages/pgs/PGRooms';
+import ResidentList from './pages/residents/ResidentList';
+import ResidentForm from './pages/residents/ResidentForm';
+import AttendancePage from './pages/AttendancePage';
+import MealsPage from './pages/MealsPage';
+import InventoryList from './pages/inventory/InventoryList';
+import InventoryForm from './pages/inventory/InventoryForm';
+import ConsumptionRules from './pages/inventory/ConsumptionRules';
+import ChefDashboard from './pages/ChefDashboard';
+import AnalyticsPage from './pages/AnalyticsPage';
+import ProtectedRoute from './routes/ProtectedRoute';
+
+function App() {
+  return (
+    <Router>
+      <Routes>
+        <Route element={<AuthLayout />}>
+          <Route path="/login" element={<LoginPage />} />
+        </Route>
+
+        <Route element={<ProtectedRoute />}>
+          <Route element={<DashboardLayout />}>
+            <Route path="/" element={<Navigate to="/dashboard" replace />} />
+            <Route path="/dashboard" element={<DashboardPage />} />
+            
+            <Route element={<ProtectedRoute allowedRoles={['OWNER', 'MANAGER']} />}>
+              <Route path="/pgs" element={<PGList />} />
+              <Route path="/pgs/new" element={<PGForm />} />
+              <Route path="/pgs/:id/edit" element={<PGForm />} />
+              <Route path="/pgs/:pgId/rooms" element={<PGRooms />} />
+              <Route path="/residents" element={<ResidentList />} />
+              <Route path="/residents/new" element={<ResidentForm />} />
+              <Route path="/residents/:id/edit" element={<ResidentForm />} />
+              <Route path="/attendance" element={<AttendancePage />} />
+            </Route>
+            
+            <Route element={<ProtectedRoute allowedRoles={['OWNER', 'CHEF', 'MANAGER']} />}>
+              <Route path="/meals" element={<MealsPage />} />
+              <Route path="/chef-dashboard" element={<ChefDashboard />} />
+            </Route>
+
+            <Route element={<ProtectedRoute allowedRoles={['OWNER', 'CHEF']} />}>
+              <Route path="/inventory" element={<InventoryList />} />
+              <Route path="/inventory/rules" element={<ConsumptionRules />} />
+              <Route path="/inventory/new" element={<InventoryForm />} />
+              <Route path="/inventory/:id/edit" element={<InventoryForm />} />
+            </Route>
+
+            <Route element={<ProtectedRoute allowedRoles={['OWNER']} />}>
+              <Route path="/analytics" element={<AnalyticsPage />} />
+            </Route>
+          </Route>
+        </Route>
+      </Routes>
+    </Router>
+  );
+}
+
+export default App;

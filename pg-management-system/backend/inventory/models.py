@@ -1,0 +1,27 @@
+from django.db import models
+from meals.models import Meal
+
+class InventoryItem(models.Model):
+    name = models.CharField(max_length=255)
+    unit = models.CharField(max_length=50, help_text="e.g., kg, liters, units")
+    current_stock = models.FloatField(default=0.0)
+    minimum_stock = models.FloatField(default=0.0)
+
+    def __str__(self):
+        return self.name
+
+class ConsumptionRule(models.Model):
+    meal = models.ForeignKey(Meal, on_delete=models.CASCADE, related_name='consumption_rules')
+    inventory_item = models.ForeignKey(InventoryItem, on_delete=models.CASCADE, related_name='consumption_rules')
+    quantity_per_person = models.FloatField(help_text="Quantity consumed per person in the specified unit")
+
+    def __str__(self):
+        return f"{self.inventory_item.name} for {self.meal.name}"
+
+class PurchaseSuggestion(models.Model):
+    inventory_item = models.ForeignKey(InventoryItem, on_delete=models.CASCADE, related_name='purchase_suggestions')
+    quantity = models.FloatField()
+    date = models.DateField(auto_now_add=True)
+
+    def __str__(self):
+        return f"Buy {self.quantity} {self.inventory_item.unit} of {self.inventory_item.name} on {self.date}"

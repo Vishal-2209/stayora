@@ -1,0 +1,122 @@
+from rest_framework import status, viewsets
+from rest_framework.decorators import api_view, permission_classes
+from rest_framework.response import Response
+from rest_framework.permissions import IsAuthenticated
+from residents.models import Resident
+from residents.face_utils import get_face_embedding
+import numpy as np
+import os
+from django.core.files.storage import default_storage
+from residents.serializers import ResidentSerializer
+from .models import Attendance
+from .serializers import AttendanceSerializer
+from core.permissions import IsOwnerOrManager
+from analytics_app.models import MealAnalyticsLog
+
+class AttendanceViewSet(viewsets.ReadOnlyModelViewSet):
+    queryset = Attendance.objects.all().order_by('-timestamp')
+    serializer_class = AttendanceSerializer
+    permission_classes = [IsAuthenticated, IsOwnerOrManager]
+
+def cosine_similarity(vec1, vec2):
+    v1 = np.array(vec1)
+    v2 = np.array(vec2)
+    return np.dot(v1, v2) / (np.linalg.norm(v1) * np.linalg.norm(v2))
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def recognize_face(request):
+    pg_id = request.data.get('pg_id')
+    image_file = request.FILES.get('image')
+    
+    if not pg_id or not image_file:
+        return Response({'error': 'pg_id and image are required.'}, status=status.HTTP_400_BAD_REQUEST)
+    
+    path = default_storage.save('temp_recognition.jpg', image_file)
+    full_path = default_storage.path(path)
+
+    try:
+        embedding, error = get_face_embedding(full_path)
+        if error:
+            return Response({'error': error}, status=status.HTTP_400_BAD_REQUEST)
+
+        residents = Resident.objects.filter(room__pg_id=pg_id).exclude(face_embedding__isnull=True)
+        
+        best_match = None
+        highest_similarity = -1.0
+        threshold = 0.6  
+
+        for resident in residents:
+            if not resident.face_embedding:
+                continue
+            sim = cosine_similarity(embedding, resident.face_embedding)
+            if sim > highest_similarity:
+                highest_similarity = sim
+                best_match = resident
+
+        if best_match and highest_similarity >= threshold:
+            return Response({
+                'message': 'Match found',
+                'similarity': highest_similarity,
+                'resident': ResidentSerializer(best_match).data
+            }, status=status.HTTP_200_OK)
+        else:
+            return Response({
+                'message': 'Not Found',
+                'similarity': highest_similarity
+            }, status=status.HTTP_404_NOT_FOUND)
+            
+    finally:
+        if os.path.exists(full_path):
+            os.remove(full_path)
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated, IsOwnerOrManager])
+def mark_attendance(request):
+    pg_id = request.data.get('pg_id')
+    image_file = request.FILES.get('image')
+    scan_type = request.data.get('scan_type', 'ENTRY')
+    meal_type = request.data.get('meal_type', None)
+    
+    if not pg_id or not image_file:
+        return Response({'error': 'pg_id and image are required.'}, status=status.HTTP_400_BAD_REQUEST)
+        
+    path = default_storage.save('temp_attendance.jpg', image_file)
+    full_path = default_storage.path(path)
+
+    try:
+        embedding, error = get_face_embedding(full_path)
+        if error:
+            return Response({'error': error}, status=status.HTTP_400_BAD_REQUEST)
+
+        residents = Resident.objects.filter(room__pg_id=pg_id).exclude(face_embedding__isnull=True)
+        
+        best_match = None
+        highest_similarity = -1.0
+        threshold = 0.6
+
+        for resident in residents:
+            if not resident.face_embedding:
+                continue
+            sim = cosine_similarity(embedding, resident.face_embedding)
+            if sim > highest_similarity:
+                highest_similarity = sim
+                best_match = resident
+
+        if best_match and highest_similarity >= threshold:
+            attendance = Attendance.objects.create(resident=best_match, scan_type=scan_type)
+            
+            if meal_type and meal_type.upper() == 'BREAKFAST':
+                MealAnalyticsLog.objects.create(resident=best_match, meal_type='BREAKFAST')
+
+            return Response({
+                'message': 'Attendance marked successfully',
+                'resident': ResidentSerializer(best_match).data,
+                'scan_type': scan_type
+            }, status=status.HTTP_201_CREATED)
+        else:
+            return Response({'error': 'Face not recognized in this PG'}, status=status.HTTP_404_NOT_FOUND)
+            
+    finally:
+        if os.path.exists(full_path):
+            os.remove(full_path)
