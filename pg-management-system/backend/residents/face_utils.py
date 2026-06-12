@@ -12,7 +12,9 @@ def get_app():
     if app is None:
         try:
             from insightface.app import FaceAnalysis
-            app = FaceAnalysis(name='buffalo_l')
+            # Using 'buffalo_sc' instead of 'buffalo_l' as it is significantly smaller (~16MB) 
+            # and requires far less RAM to load, preventing Out of Memory (OOM) crashes on Render's free tier.
+            app = FaceAnalysis(name='buffalo_sc')
             app.prepare(ctx_id=-1, det_size=(640, 640)) # Use CPU (-1) for broader compatibility
         except Exception as e:
             logger.error(f"Error loading InsightFace: {e}")
