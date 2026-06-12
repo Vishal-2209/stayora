@@ -1,7 +1,7 @@
 import axios from 'axios';
 import useAuthStore from '../store/useAuthStore';
 
-let baseURL = import.meta.env.VITE_API_URL || 'http://localhost:8000/api/';
+let baseURL = import.meta.env.VITE_API_URL || (import.meta.env.MODE === 'production' ? '/api/' : 'http://localhost:8000/api/');
 if (!baseURL.endsWith('/api') && !baseURL.endsWith('/api/')) {
   baseURL = baseURL.replace(/\/$/, '') + '/api/';
 }

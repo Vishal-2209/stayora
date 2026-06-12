@@ -115,7 +115,7 @@ const ResidentForm = () => {
             <div className="flex flex-wrap gap-4">
               {resident.images.map(img => (
                 <div key={img.id} className="relative">
-                  <img src={`http://localhost:8000${img.image}`} alt="Face" className="w-24 h-24 object-cover rounded-md shadow-sm" />
+                  <img src={import.meta.env.MODE === 'production' ? img.image : `http://localhost:8000${img.image}`} alt="Face" className="w-24 h-24 object-cover rounded-md shadow-sm" />
                   <button type="button" onClick={() => deleteImageMutation.mutate(img.id)} className="absolute -top-2 -right-2 bg-red-600 text-white rounded-full w-6 h-6 flex items-center justify-center text-xs font-bold shadow-md hover:bg-red-700">x</button>
                 </div>
               ))}
