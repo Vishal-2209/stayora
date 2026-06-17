@@ -1,0 +1,71 @@
+=========================================================
+PGPulse - Comprehensive PG Management System Summary
+=========================================================
+
+1. PROJECT OVERVIEW
+---------------------------------------------------------
+PGPulse is an advanced, multi-tenant Paying Guest (PG) Management System designed to automate day-to-day operations for hostel and PG owners. It scales effortlessly across multiple PG branches under a single owner.
+
+2. TECHNOLOGY STACK
+---------------------------------------------------------
+- Frontend: React 19, Vite, TailwindCSS v4, React Query, Zustand, Recharts
+- Backend: Django 6, Django REST Framework, SimpleJWT
+- Database & Caching: PostgreSQL, Redis
+- AI/ML Models: InsightFace (Face Recognition), Scikit-Learn/RandomForest (Meal Prediction)
+- Deployment & CI/CD: Docker, Docker Compose, Nginx, GitHub Actions
+
+3. CORE ARCHITECTURE & AUTHENTICATION
+---------------------------------------------------------
+- Role-Based Access Control (RBAC): The system supports multiple roles including OWNER, MANAGER, and RESIDENT.
+- Multi-PG Support: Owners can seamlessly switch views between different PG branches they own without needing separate logins.
+- Authentication: Secure JWT (JSON Web Tokens) are utilized. Access tokens have a short lifespan, automatically refreshed in the background for a seamless user experience.
+
+4. MODULES & FEATURES IMPLEMENTED
+---------------------------------------------------------
+
+A. PG & Room Management
+- Owners can add multiple PGs and manage rooms dynamically.
+- Room capacities and occupancies are tracked in real-time.
+
+B. Resident Management
+- Complete resident profiling, including contact details and room assignments.
+- Ability to upload reference face photos for the AI attendance module.
+
+C. Face Recognition Attendance (AI Powered)
+- Uses InsightFace to extract 512-dimensional facial embeddings.
+- Residents can mark their 'Entry' and 'Exit' automatically by scanning their faces via the webcam interface on the frontend.
+- Fallback mechanisms and confidence scoring ensure accurate identification.
+
+D. Advanced Meal Management & AI Prediction
+- Managers can create daily menus (Breakfast, Lunch, Dinner).
+- Residents can pre-book meals.
+- AI Meal Prediction System: Utilizes a Random Forest classifier that analyzes historical attendance, weather patterns, day of the week, and resident profiles to predict the exact number of meals required. This minimizes massive food waste.
+
+E. Inventory Tracking
+- Centralized tracking of groceries, toiletries, and cleaning supplies.
+- Each item tracks a 'Current Stock' and a 'Minimum Stock' threshold.
+- The system automatically triggers "Critical" alerts when stock levels fall below the minimum threshold, aiding in procurement.
+
+F. Subscription & Billing System
+- Supports multi-tiered billing plans (BASIC, STANDARD, PREMIUM).
+- Tracks resident subscriptions, payment status, and due dates.
+- Middleware dynamically locks advanced features (like AI Attendance and Analytics) behind the PREMIUM tier.
+
+G. Analytics & Reporting Dashboard
+- Interactive UI using Recharts displaying 6 primary tabs: Overview, Attendance, Meals, Inventory, Residents, and Billing.
+- Provides real-time metrics such as Monthly Recurring Revenue (MRR), Occupancy Rate, and Stock Health.
+
+H. Data Exports
+- Integrated exporting mechanism allowing managers to download tabular reports of any metric in CSV, Excel (.xlsx), and PDF formats.
+
+5. DOCKERIZATION & DEPLOYMENT
+---------------------------------------------------------
+- Fully containerized using Docker.
+- A robust `docker-compose.yml` orchestrates the PostgreSQL database, Redis cache server, Django Backend (Gunicorn), and Vite Frontend (Nginx).
+- Backend startup scripts automatically handle database migrations and static file collection.
+- A CI/CD pipeline (`.github/workflows/ci.yml`) automatically lints code, runs unit tests, and verifies docker builds upon every push to the `main` branch.
+- A `deploy.sh` script is provided for one-click production updates via git pull and docker-compose.
+
+=========================================================
+STATUS: All features fully tested, verified, and operational!
+=========================================================

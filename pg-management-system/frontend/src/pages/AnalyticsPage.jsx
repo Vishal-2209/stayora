@@ -229,6 +229,36 @@ const AnalyticsPage = () => {
     );
   };
 
+  const handleExport = async (format) => {
+    try {
+      const response = await api.get(`analytics/export/`, {
+        params: {
+          type: activeTab.toLowerCase(),
+          file_format: format,
+          pg_id: selectedPg
+        },
+        responseType: 'blob'
+      });
+
+      const url = window.URL.createObjectURL(new Blob([response.data]));
+      const link = document.createElement('a');
+      link.href = url;
+      
+      const extension = format === 'excel' ? 'xlsx' : format;
+      const dateStr = new Date().toISOString().split('T')[0];
+      link.setAttribute('download', `${activeTab.toLowerCase()}_report_${dateStr}.${extension}`);
+      
+      document.body.appendChild(link);
+      link.click();
+      
+      link.parentNode.removeChild(link);
+      window.URL.revokeObjectURL(url);
+    } catch (error) {
+      console.error('Export failed:', error);
+      alert('Failed to export data. Please try again.');
+    }
+  };
+
   return (
     <div className="max-w-7xl mx-auto pb-10">
       <div className="flex flex-col md:flex-row md:justify-between md:items-center mb-8 gap-4">
@@ -243,19 +273,19 @@ const AnalyticsPage = () => {
                 Export
               </span>
               <button 
-                onClick={() => window.open(`${api.defaults.baseURL}analytics/export/?type=${activeTab.toLowerCase()}&file_format=csv&pg_id=${selectedPg}`)}
+                onClick={() => handleExport('csv')}
                 className="px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100 hover:text-indigo-600 transition-colors border-r border-gray-300"
               >
                 CSV
               </button>
               <button 
-                onClick={() => window.open(`${api.defaults.baseURL}analytics/export/?type=${activeTab.toLowerCase()}&file_format=excel&pg_id=${selectedPg}`)}
+                onClick={() => handleExport('excel')}
                 className="px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100 hover:text-indigo-600 transition-colors border-r border-gray-300"
               >
                 Excel
               </button>
               <button 
-                onClick={() => window.open(`${api.defaults.baseURL}analytics/export/?type=${activeTab.toLowerCase()}&file_format=pdf&pg_id=${selectedPg}`)}
+                onClick={() => handleExport('pdf')}
                 className="px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100 hover:text-indigo-600 transition-colors"
               >
                 PDF
