@@ -1,42 +1,52 @@
-version: '3.8'
-
 services:
   db:
-    image: postgres:15
+    image: postgres:15-alpine
+    restart: always
+    environment:
+      POSTGRES_USER: pguser
+      POSTGRES_PASSWORD: pgpassword
+      POSTGRES_DB: pgpulse
     volumes:
       - postgres_data:/var/lib/postgresql/data
-    environment:
-      - POSTGRES_DB=pgpulse
-      - POSTGRES_USER=postgres
-      - POSTGRES_PASSWORD=postgres
     ports:
       - "5432:5432"
+
+  redis:
+    image: redis:7-alpine
+    restart: always
+    ports:
+      - "6379:6379"
 
   backend:
     build:
       context: ./backend
-    command: python manage.py runserver 0.0.0.0:8000
-    volumes:
-      - ./backend:/app
-    ports:
-      - "8000:8000"
+    restart: always
+    environment:
+      - DATABASE_URL=postgres://pguser:pgpassword@db:5432/pgpulse
+      - REDIS_URL=redis://redis:6379/1
+      - DJANGO_SETTINGS_MODULE=core.settings
+      - DEBUG=0
+      - SECRET_KEY=pgpulse-secret-key-for-docker-compose-only
+      - ALLOWED_HOSTS=localhost,127.0.0.1,backend
     depends_on:
       - db
-    environment:
-      - POSTGRES_DB=pgpulse
-      - POSTGRES_USER=postgres
-      - POSTGRES_PASSWORD=postgres
-      - POSTGRES_HOST=db
+      - redis
+    volumes:
+      - media_data:/app/media
+      - static_data:/app/static
+    ports:
+      - "8000:8000"
 
   frontend:
     build:
       context: ./frontend
-    command: npm run dev -- --host
-    volumes:
-      - ./frontend:/app
-      - /app/node_modules
+    restart: always
+    depends_on:
+      - backend
     ports:
-      - "5173:5173"
+      - "80:80"
 
 volumes:
   postgres_data:
+  media_data:
+  static_data:

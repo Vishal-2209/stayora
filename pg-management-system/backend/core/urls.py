@@ -19,6 +19,8 @@ from django.urls import path, include
 from django.conf import settings
 from django.conf.urls.static import static
 
+from attendance.views import face_recognition_scan
+
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('api/', include('accounts.urls')),
@@ -29,6 +31,7 @@ urlpatterns = [
     path('api/analytics/', include('analytics_app.urls')),
     path('api/inventory/', include('inventory.urls')),
     path('api/billing/', include('billing.urls')),
+    path('api/face-recognition/scan/', face_recognition_scan, name='face-recognition-scan'),
 ]
 
 if settings.DEBUG:

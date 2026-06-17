@@ -54,7 +54,7 @@ class SubscriptionViewSet(viewsets.ModelViewSet):
         if Subscription.objects.filter(pg=pg).exists():
             return Response({"error": "Subscription already exists for this PG. Use upgrade/downgrade instead."}, status=400)
 
-        prices = {'BASIC': 0.00, 'STANDARD': 49.99, 'PREMIUM': 99.99}
+        prices = {'BASIC': 0.00, 'STANDARD': 3999.00, 'PREMIUM': 7999.00}
         amount = Decimal(str(prices.get(plan, 0.00)))
 
         end_date = timezone.now() + timedelta(days=30)
@@ -99,7 +99,7 @@ class SubscriptionViewSet(viewsets.ModelViewSet):
         if new_rank <= current_rank:
             return Response({"error": "New plan must be a higher tier for upgrade. Use downgrade if switching to a lower tier."}, status=400)
 
-        prices = {'BASIC': 0.00, 'STANDARD': 49.99, 'PREMIUM': 99.99}
+        prices = {'BASIC': 0.00, 'STANDARD': 3999.00, 'PREMIUM': 7999.00}
         amount = Decimal(str(prices.get(plan, 0.00) - prices.get(subscription.plan, 0.00)))
 
         old_plan = subscription.plan
@@ -168,7 +168,7 @@ class SubscriptionViewSet(viewsets.ModelViewSet):
         except Subscription.DoesNotExist:
             return Response({"error": "No subscription found for this PG. Please purchase first."}, status=404)
 
-        prices = {'BASIC': 0.00, 'STANDARD': 49.99, 'PREMIUM': 99.99}
+        prices = {'BASIC': 0.00, 'STANDARD': 3999.00, 'PREMIUM': 7999.00}
         amount = Decimal(str(prices.get(subscription.plan, 0.00)))
 
         base_date = max(subscription.end_date or timezone.now(), timezone.now())

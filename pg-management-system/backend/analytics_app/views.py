@@ -2,11 +2,11 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 from django.utils import timezone
 from .models import MealAnalyticsLog
-from core.permissions import IsStaffOrChef
+from core.permissions import IsOwnerOrChef, IsOwner
 import math
 
 @api_view(['GET'])
-@permission_classes([IsStaffOrChef])
+@permission_classes([IsOwnerOrChef])
 def meal_prediction(request):
     pg_id = request.query_params.get('pg_id')
     if request.user.role != 'OWNER':
@@ -34,7 +34,7 @@ def meal_prediction(request):
     })
 
 @api_view(['GET'])
-@permission_classes([IsStaffOrChef])
+@permission_classes([IsOwner])
 def dashboard_stats(request):
     pg_id = request.query_params.get('pg_id')
     if request.user.role != 'OWNER':
@@ -104,3 +104,252 @@ def dashboard_stats(request):
         'weekly_trend': weekly_trend,
         'meal_distribution': meal_distribution
     })
+
+from attendance.models import Attendance, FaceScanLog
+from billing.models import Subscription, SubscriptionHistory
+
+@api_view(['GET'])
+@permission_classes([IsOwner])
+def attendance_report(request):
+    pg_id = request.query_params.get('pg_id')
+    if request.user.role != 'OWNER':
+        pg_id = request.user.pg_id
+    today = timezone.now().date()
+    from datetime import timedelta
+    seven_days_ago = today - timedelta(days=7)
+    
+    qs = Attendance.objects.filter(timestamp__date__gte=seven_days_ago)
+    if pg_id:
+        qs = qs.filter(resident__room__pg_id=pg_id)
+        
+    trend_dict = { (today - timedelta(days=6-i)).strftime('%Y-%m-%d'): {'ENTRY': 0, 'EXIT': 0} for i in range(7) }
+    
+    for att in qs:
+        d = att.timestamp.date().strftime('%Y-%m-%d')
+        if d in trend_dict:
+            trend_dict[d][att.scan_type] += 1
+            
+    weekly_trend = [{'date': k, 'entry': v['ENTRY'], 'exit': v['EXIT']} for k, v in trend_dict.items()]
+    return Response({'weekly_trend': weekly_trend})
+
+@api_view(['GET'])
+@permission_classes([IsOwner])
+def meal_report(request):
+    pg_id = request.query_params.get('pg_id')
+    if request.user.role != 'OWNER':
+        pg_id = request.user.pg_id
+    today = timezone.now().date()
+    from datetime import timedelta
+    seven_days_ago = today - timedelta(days=7)
+    
+    qs = MealAnalyticsLog.objects.filter(timestamp__date__gte=seven_days_ago)
+    if pg_id:
+        qs = qs.filter(resident__room__pg_id=pg_id)
+        
+    trend_dict = { (today - timedelta(days=6-i)).strftime('%Y-%m-%d'): {'BREAKFAST': 0, 'LUNCH': 0, 'DINNER': 0} for i in range(7) }
+    
+    for log in qs:
+        d = log.timestamp.date().strftime('%Y-%m-%d')
+        if d in trend_dict and log.meal_type in trend_dict[d]:
+            trend_dict[d][log.meal_type] += 1
+            
+    weekly_trend = [{'date': k, 'breakfast': v['BREAKFAST'], 'lunch': v['LUNCH'], 'dinner': v['DINNER']} for k, v in trend_dict.items()]
+    return Response({'weekly_trend': weekly_trend})
+
+@api_view(['GET'])
+@permission_classes([IsOwner])
+def inventory_report(request):
+    pg_id = request.query_params.get('pg_id')
+    if request.user.role != 'OWNER':
+        pg_id = request.user.pg_id
+        
+    from inventory.models import InventoryItem
+    from django.db import models
+    items = InventoryItem.objects.all()
+    if pg_id:
+        items = items.filter(pg_id=pg_id)
+        
+    critical = items.filter(current_stock__lt=models.F('minimum_stock')).count()
+    healthy = items.filter(current_stock__gte=models.F('minimum_stock')).count()
+    
+    return Response({
+        'critical_items': critical,
+        'healthy_items': healthy,
+        'total_items': critical + healthy,
+        'health_score': round((healthy / (critical + healthy) * 100), 1) if (critical + healthy) > 0 else 100
+    })
+
+@api_view(['GET'])
+@permission_classes([IsOwner])
+def resident_report(request):
+    pg_id = request.query_params.get('pg_id')
+    if request.user.role != 'OWNER':
+        pg_id = request.user.pg_id
+        
+    from residents.models import Resident
+    residents = Resident.objects.all()
+    if pg_id:
+        residents = residents.filter(room__pg_id=pg_id)
+        
+    active = residents.filter(status='ACTIVE').count()
+    inactive = residents.filter(status='INACTIVE').count()
+    
+    return Response({
+        'active_residents': active,
+        'inactive_residents': inactive,
+        'total_residents': active + inactive
+    })
+
+@api_view(['GET'])
+@permission_classes([IsOwner])
+def billing_report(request):
+    pg_id = request.query_params.get('pg_id')
+    if request.user.role != 'OWNER':
+        pg_id = request.user.pg_id
+        
+    subs = Subscription.objects.all()
+    if pg_id:
+        subs = subs.filter(pg_id=pg_id)
+        
+    active_subs = subs.filter(status='ACTIVE')
+    mrr = 0
+    plan_distribution = {'BASIC': 0, 'STANDARD': 0, 'PREMIUM': 0}
+    
+    for sub in active_subs:
+        plan_distribution[sub.plan] += 1
+        if sub.plan == 'STANDARD':
+            mrr += 3999
+        elif sub.plan == 'PREMIUM':
+            mrr += 7999
+            
+    return Response({
+        'mrr': mrr,
+        'plan_distribution': [
+            {'name': 'Basic', 'value': plan_distribution['BASIC']},
+            {'name': 'Standard', 'value': plan_distribution['STANDARD']},
+            {'name': 'Premium', 'value': plan_distribution['PREMIUM']}
+        ],
+        'active_subscriptions': active_subs.count(),
+        'cancelled_subscriptions': subs.filter(status='CANCELLED').count()
+    })
+
+import csv
+from django.http import HttpResponse
+from io import BytesIO
+import openpyxl
+from reportlab.lib import colors
+from reportlab.lib.pagesizes import letter, landscape
+from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph
+from reportlab.lib.styles import getSampleStyleSheet
+from .models import MealAnalyticsLog
+
+@api_view(['GET'])
+@permission_classes([IsOwner])
+def export_data(request):
+    try:
+        report_type = request.query_params.get('type')
+        file_format = request.query_params.get('file_format', 'csv')
+        pg_id = request.query_params.get('pg_id')
+        if request.user.role != 'OWNER':
+            pg_id = request.user.pg_id
+            
+        data = []
+        headers = []
+        filename = f"{report_type}_report"
+        
+        if report_type == 'attendance':
+            from attendance.models import Attendance
+            qs = Attendance.objects.all().order_by('-timestamp')
+            if pg_id:
+                qs = qs.filter(resident__room__pg_id=pg_id)
+            headers = ['Resident', 'Room', 'Type', 'Timestamp']
+            data = [[a.resident.name, getattr(a.resident.room, 'room_number', 'N/A') if getattr(a.resident, 'room', None) else 'N/A', a.scan_type, a.timestamp.strftime('%Y-%m-%d %H:%M:%S')] for a in qs]
+            
+        elif report_type == 'meals':
+            qs = MealAnalyticsLog.objects.all().order_by('-timestamp')
+            if pg_id:
+                qs = qs.filter(resident__room__pg_id=pg_id)
+            headers = ['Resident', 'Meal Type', 'Timestamp']
+            data = [[m.resident.name, m.meal_type, m.timestamp.strftime('%Y-%m-%d %H:%M:%S')] for m in qs]
+            
+        elif report_type == 'inventory':
+            from inventory.models import InventoryItem
+            qs = InventoryItem.objects.all()
+            if pg_id:
+                qs = qs.filter(pg_id=pg_id)
+            headers = ['Item Name', 'Current Stock', 'Minimum Stock', 'Unit', 'Status']
+            data = [[i.name, i.current_stock, i.minimum_stock, i.unit, 'Critical' if i.current_stock < i.minimum_stock else 'Healthy'] for i in qs]
+            
+        elif report_type == 'residents':
+            from residents.models import Resident
+            qs = Resident.objects.all()
+            if pg_id:
+                qs = qs.filter(room__pg_id=pg_id)
+            headers = ['Name', 'Phone', 'Room', 'Status', 'Join Date']
+            data = [[r.name, r.phone, getattr(r.room, 'room_number', 'N/A') if getattr(r, 'room', None) else 'N/A', r.status, r.created_at.strftime('%Y-%m-%d') if r.created_at else ''] for r in qs]
+            
+        elif report_type == 'billing':
+            from billing.models import Subscription
+            qs = Subscription.objects.all()
+            if pg_id:
+                qs = qs.filter(pg_id=pg_id)
+            headers = ['Resident', 'Plan', 'Start Date', 'End Date', 'Status']
+            data = [[getattr(s.resident, 'name', 'N/A'), s.plan, s.start_date.strftime('%Y-%m-%d'), s.end_date.strftime('%Y-%m-%d'), s.status] for s in qs]
+            
+        else:
+            return Response({'error': 'Invalid report type'}, status=400)
+            
+        if file_format == 'csv':
+            response = HttpResponse(content_type='text/csv')
+            response['Content-Disposition'] = f'attachment; filename="{filename}.csv"'
+            writer = csv.writer(response)
+            writer.writerow(headers)
+            for row in data:
+                writer.writerow(row)
+            return response
+            
+        elif file_format == 'excel':
+            wb = openpyxl.Workbook()
+            ws = wb.active
+            ws.title = "Report"
+            ws.append(headers)
+            for row in data:
+                ws.append(row)
+                
+            response = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+            response['Content-Disposition'] = f'attachment; filename="{filename}.xlsx"'
+            wb.save(response)
+            return response
+            
+        elif file_format == 'pdf':
+            response = HttpResponse(content_type='application/pdf')
+            response['Content-Disposition'] = f'attachment; filename="{filename}.pdf"'
+            
+            doc = SimpleDocTemplate(response, pagesize=landscape(letter))
+            elements = []
+            styles = getSampleStyleSheet()
+            elements.append(Paragraph(f"{report_type.capitalize()} Report", styles['Title']))
+            
+            table_data = [headers] + data
+            if not data:
+                table_data.append(["No records found", "", "", "", ""][:len(headers)])
+                
+            t = Table(table_data)
+            t.setStyle(TableStyle([
+                ('BACKGROUND', (0, 0), (-1, 0), colors.grey),
+                ('TEXTCOLOR', (0, 0), (-1, 0), colors.whitesmoke),
+                ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
+                ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+                ('BOTTOMPADDING', (0, 0), (-1, 0), 12),
+                ('BACKGROUND', (0, 1), (-1, -1), colors.beige),
+                ('GRID', (0, 0), (-1, -1), 1, colors.black)
+            ]))
+            elements.append(t)
+            doc.build(elements)
+            return response
+            
+        return Response({'error': 'Invalid format'}, status=400)
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        return Response({'error': str(e)}, status=500)

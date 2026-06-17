@@ -17,7 +17,7 @@ class MealViewSet(viewsets.ModelViewSet):
     filterset_fields = ['pg', 'time_slot']
 
     def get_queryset(self):
-        queryset = Meal.objects.all().order_by('time_slot')
+        queryset = Meal.objects.select_related('pg').all().order_by('time_slot')
         if self.request.user.role == 'OWNER':
             return queryset
         return queryset.filter(pg_id=self.request.user.pg_id)
@@ -35,7 +35,7 @@ class MenuViewSet(viewsets.ModelViewSet):
         return [IsAuthenticated(), IsStaffOrChef()]
 
     def get_queryset(self):
-        queryset = Menu.objects.all().order_by('day_of_week', 'meal_type')
+        queryset = Menu.objects.prefetch_related('items').order_by('day_of_week', 'meal_type')
         if self.request.user.role == 'OWNER':
             return queryset
         return queryset.filter(pg_id=self.request.user.pg_id)
@@ -53,9 +53,14 @@ class MealAttendanceViewSet(viewsets.ModelViewSet):
     filter_backends = [DjangoFilterBackend]
     filterset_fields = ['meal_type', 'date', 'resident']
 
+    def get_permissions(self):
+        if self.action in ['create', 'update', 'partial_update', 'destroy']:
+            return [IsAuthenticated(), IsOwnerOrManager()]
+        return [IsAuthenticated(), IsStaffOrChef()]
+
     def get_queryset(self):
         user = self.request.user
-        queryset = MealAttendance.objects.all().order_by('-timestamp')
+        queryset = MealAttendance.objects.select_related('resident', 'resident__room', 'resident__room__pg').all().order_by('-timestamp')
         if user.role == 'OWNER':
             return queryset
         return queryset.filter(resident__room__pg_id=user.pg_id)

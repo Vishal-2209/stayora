@@ -1,24 +1,24 @@
 from rest_framework import viewsets
 from rest_framework.permissions import IsAuthenticated
-from .models import InventoryItem, ConsumptionRule, GroceryItem
-from .serializers import InventoryItemSerializer, ConsumptionRuleSerializer, GroceryItemSerializer
-from core.permissions import IsStaffOrChef
+from .models import InventoryItem, ConsumptionRule, GroceryItem, PurchaseSuggestion
+from .serializers import InventoryItemSerializer, ConsumptionRuleSerializer, GroceryItemSerializer, PurchaseSuggestionSerializer
+from core.permissions import IsOwnerOrChef
 from django_filters.rest_framework import DjangoFilterBackend
 
 class InventoryItemViewSet(viewsets.ModelViewSet):
     queryset = InventoryItem.objects.all().order_by('name')
     serializer_class = InventoryItemSerializer
-    permission_classes = [IsAuthenticated, IsStaffOrChef]
+    permission_classes = [IsAuthenticated, IsOwnerOrChef]
 
     def get_queryset(self):
-        queryset = InventoryItem.objects.all().order_by('name')
+        queryset = InventoryItem.objects.select_related('pg').all().order_by('name')
         if self.request.user.role == 'OWNER':
             return queryset
         return queryset.filter(pg_id=self.request.user.pg_id)
 
 class ConsumptionRuleViewSet(viewsets.ModelViewSet):
     serializer_class = ConsumptionRuleSerializer
-    permission_classes = [IsAuthenticated, IsStaffOrChef]
+    permission_classes = [IsAuthenticated, IsOwnerOrChef]
     filterset_fields = ['meal', 'inventory_item']
 
     def get_queryset(self):
@@ -31,9 +31,11 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 from django.utils import timezone
 import math
+from django.views.decorators.cache import cache_page
 
 @api_view(['GET'])
-@permission_classes([IsAuthenticated, IsStaffOrChef])
+@permission_classes([IsAuthenticated, IsOwnerOrChef])
+@cache_page(60 * 5)
 def food_requirements(request):
     pg_id = request.query_params.get('pg_id')
     if request.user.role != 'OWNER':
@@ -41,7 +43,37 @@ def food_requirements(request):
     meal_id = request.query_params.get('meal_id')
     
     if not meal_id:
-        return Response({'error': 'meal_id is required'}, status=400)
+        from pgs.models import PG
+        from residents.models import Resident
+        from .services import InventoryCalculationService
+
+        if not pg_id:
+            from pgs.models import PG
+            first_pg = PG.objects.first()
+            pg_id = first_pg.id if first_pg else None
+
+        if not pg_id:
+            return Response({})
+
+        try:
+            pg = PG.objects.get(id=pg_id)
+        except PG.DoesNotExist:
+            return Response({"error": "PG not found"}, status=400)
+
+        resident_count = Resident.objects.filter(room__pg=pg, status='ACTIVE').count()
+        required_stock = InventoryCalculationService.calculate_requirements(pg, resident_count)
+
+        response_data = {}
+        for key, val in required_stock.items():
+            item = InventoryItem.objects.filter(pg=pg, name__iexact=key).first()
+            if not item:
+                item = InventoryItem.objects.filter(pg=pg, name__icontains=key).first()
+            unit = item.unit if item else 'kg'
+            
+            formatted_val = int(val) if val == int(val) else val
+            response_data[key.lower()] = f"{formatted_val} {unit}"
+
+        return Response(response_data)
         
     try:
         from meals.models import Meal
@@ -97,7 +129,7 @@ def food_requirements(request):
 class GroceryItemViewSet(viewsets.ModelViewSet):
     queryset = GroceryItem.objects.all().order_by('name')
     serializer_class = GroceryItemSerializer
-    permission_classes = [IsAuthenticated, IsStaffOrChef]
+    permission_classes = [IsAuthenticated, IsOwnerOrChef]
     filter_backends = [DjangoFilterBackend]
     filterset_fields = ['pg', 'name']
 
@@ -114,8 +146,10 @@ class GroceryItemViewSet(viewsets.ModelViewSet):
             serializer.save()
 
 
+
 @api_view(['GET'])
-@permission_classes([IsAuthenticated, IsStaffOrChef])
+@permission_classes([IsAuthenticated, IsOwnerOrChef])
+@cache_page(60 * 5)
 def inventory_dashboard(request):
     pg_id = request.query_params.get('pg_id')
     if request.user.role != 'OWNER':
@@ -170,5 +204,63 @@ def inventory_dashboard(request):
         "required_stock": required_stock,
         "low_stock_alerts": low_stock_alerts
     })
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated, IsOwnerOrChef])
+@cache_page(60 * 5)
+def get_purchase_suggestions(request):
+    pg_id = request.query_params.get('pg_id')
+    if request.user.role != 'OWNER':
+        pg_id = request.user.pg_id
+
+    if not pg_id:
+        from pgs.models import PG
+        first_pg = PG.objects.first()
+        pg_id = first_pg.id if first_pg else None
+
+    if not pg_id:
+        return Response([])
+
+    from pgs.models import PG
+    from residents.models import Resident
+    from .services import InventoryCalculationService
+
+    try:
+        pg = PG.objects.get(id=pg_id)
+    except PG.DoesNotExist:
+        return Response({"error": "PG not found"}, status=400)
+
+    resident_count = Resident.objects.filter(room__pg=pg, status='ACTIVE').count()
+    required_stock = InventoryCalculationService.calculate_requirements(pg, resident_count)
+
+    items = InventoryItem.objects.filter(pg=pg)
+
+    # Delete old suggestions for this PG to avoid duplicate build-up
+    PurchaseSuggestion.objects.filter(item__pg=pg).delete()
+
+    suggestions = []
+    for item in items:
+        required_qty = 0.0
+        for key, val in required_stock.items():
+            if (key.lower() in item.name.lower() or 
+                item.name.lower() in key.lower() or
+                (key.lower().endswith('s') and key.lower()[:-1] in item.name.lower()) or
+                (item.name.lower().endswith('s') and item.name.lower()[:-1] in key.lower())):
+                required_qty = val
+                break
+        
+        shortage_qty = round(required_qty - item.current_stock, 3)
+        if shortage_qty > 0:
+            suggestion = PurchaseSuggestion.objects.create(
+                item=item,
+                required_quantity=required_qty,
+                shortage_quantity=shortage_qty
+            )
+            suggestions.append(suggestion)
+
+    serializer = PurchaseSuggestionSerializer(suggestions, many=True)
+    return Response(serializer.data)
+
 
 

@@ -19,6 +19,7 @@ import AnalyticsPage from './pages/AnalyticsPage';
 import MenuListPage from './pages/MenuListPage';
 import CreateMenuPage from './pages/CreateMenuPage';
 import EditMenuPage from './pages/EditMenuPage';
+import BillingPage from './pages/BillingPage';
 import ProtectedRoute from './routes/ProtectedRoute';
 
 function App() {
@@ -43,6 +44,7 @@ function App() {
               <Route path="/residents/new" element={<ResidentForm />} />
               <Route path="/residents/:id/edit" element={<ResidentForm />} />
               <Route path="/attendance" element={<AttendancePage />} />
+              <Route path="/billing" element={<BillingPage />} />
             </Route>
             
             <Route element={<ProtectedRoute allowedRoles={['OWNER', 'CHEF', 'MANAGER']} />}>

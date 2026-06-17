@@ -19,3 +19,7 @@ class IsOwnerOrManager(permissions.BasePermission):
 class IsStaffOrChef(permissions.BasePermission):
     def has_permission(self, request, view):
         return bool(request.user and request.user.is_authenticated and request.user.role in ['OWNER', 'MANAGER', 'CHEF'])
+
+class IsOwnerOrChef(permissions.BasePermission):
+    def has_permission(self, request, view):
+        return bool(request.user and request.user.is_authenticated and request.user.role in ['OWNER', 'CHEF'])

@@ -1,3 +1,4 @@
+from django.utils import timezone
 from rest_framework import status, viewsets
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
@@ -8,7 +9,7 @@ import numpy as np
 import os
 from django.core.files.storage import default_storage
 from residents.serializers import ResidentSerializer
-from .models import Attendance
+from .models import Attendance, FaceScanLog
 from .serializers import AttendanceSerializer
 from core.permissions import IsOwnerOrManager
 from analytics_app.models import MealAnalyticsLog
@@ -18,7 +19,7 @@ class AttendanceViewSet(viewsets.ReadOnlyModelViewSet):
     permission_classes = [IsAuthenticated, IsOwnerOrManager]
 
     def get_queryset(self):
-        queryset = Attendance.objects.all().order_by('-timestamp')
+        queryset = Attendance.objects.select_related('resident', 'resident__room', 'resident__room__pg').order_by('-timestamp')
         if self.request.user.role == 'OWNER':
             return queryset
         return queryset.filter(resident__room__pg_id=self.request.user.pg_id)
@@ -47,7 +48,7 @@ def recognize_face(request):
         if error:
             return Response({'error': error}, status=status.HTTP_400_BAD_REQUEST)
 
-        residents = Resident.objects.filter(room__pg_id=pg_id).exclude(face_embedding__isnull=True)
+        residents = Resident.objects.filter(room__pg_id=pg_id).exclude(face_embedding__isnull=True).select_related('room')
         
         best_match = None
         highest_similarity = -1.0
@@ -98,7 +99,7 @@ def mark_attendance(request):
         if error:
             return Response({'error': error}, status=status.HTTP_400_BAD_REQUEST)
 
-        residents = Resident.objects.filter(room__pg_id=pg_id).exclude(face_embedding__isnull=True)
+        residents = Resident.objects.filter(room__pg_id=pg_id).exclude(face_embedding__isnull=True).select_related('room')
         
         best_match = None
         highest_similarity = -1.0
@@ -129,3 +130,95 @@ def mark_attendance(request):
     finally:
         if os.path.exists(full_path):
             os.remove(full_path)
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated, IsOwnerOrManager])
+def face_recognition_scan(request):
+    pg_id = request.data.get('pg_id')
+    if request.user.role != 'OWNER':
+        pg_id = request.user.pg_id
+    image_file = request.FILES.get('image')
+    
+    if not pg_id or not image_file:
+        return Response({'error': 'pg_id and image are required.'}, status=status.HTTP_400_BAD_REQUEST)
+    
+    path = default_storage.save('temp_scan.jpg', image_file)
+    full_path = default_storage.path(path)
+
+    try:
+        embedding, error = get_face_embedding(full_path)
+        if error:
+            FaceScanLog.objects.create(
+                resident=None,
+                confidence=0.0,
+                attendance_type=None,
+                status='UNKNOWN'
+            )
+            return Response({'status': 'unknown'}, status=status.HTTP_200_OK)
+
+        residents = Resident.objects.filter(room__pg_id=pg_id, status='ACTIVE').exclude(face_embedding__isnull=True).select_related('room')
+        
+        best_match = None
+        highest_similarity = -1.0
+        threshold = 0.6
+
+        for resident in residents:
+            if not resident.face_embedding:
+                continue
+            sim = cosine_similarity(embedding, resident.face_embedding)
+            if sim > highest_similarity:
+                highest_similarity = sim
+                best_match = resident
+
+        if best_match and highest_similarity >= threshold:
+            latest_attendance = Attendance.objects.filter(resident=best_match).order_by('-timestamp').first()
+            if not latest_attendance or latest_attendance.scan_type == 'EXIT':
+                attendance_type = 'ENTRY'
+            else:
+                attendance_type = 'EXIT'
+
+            five_minutes_ago = timezone.now() - timezone.timedelta(minutes=5)
+            if latest_attendance and latest_attendance.timestamp >= five_minutes_ago:
+                FaceScanLog.objects.create(
+                    resident=best_match,
+                    confidence=highest_similarity,
+                    attendance_type=attendance_type,
+                    status='DUPLICATE'
+                )
+                return Response({
+                    "resident_id": best_match.id,
+                    "name": best_match.name,
+                    "confidence": round(highest_similarity, 2),
+                    "attendance_type": latest_attendance.scan_type
+                }, status=status.HTTP_200_OK)
+
+            Attendance.objects.create(resident=best_match, scan_type=attendance_type)
+
+            FaceScanLog.objects.create(
+                resident=best_match,
+                confidence=highest_similarity,
+                attendance_type=attendance_type,
+                status='SUCCESS'
+            )
+
+            return Response({
+                "resident_id": best_match.id,
+                "name": best_match.name,
+                "confidence": round(highest_similarity, 2),
+                "attendance_type": attendance_type
+            }, status=status.HTTP_200_OK)
+        else:
+            FaceScanLog.objects.create(
+                resident=None,
+                confidence=highest_similarity if highest_similarity > 0 else 0.0,
+                attendance_type=None,
+                status='UNKNOWN'
+            )
+            return Response({
+                "status": "unknown"
+            }, status=status.HTTP_200_OK)
+            
+    finally:
+        if os.path.exists(full_path):
+            os.remove(full_path)
+

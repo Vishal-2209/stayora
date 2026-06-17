@@ -20,11 +20,19 @@ const InventoryDashboard = () => {
     }
   }, [pgs, selectedPg]);
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading: dashboardLoading } = useQuery({
     queryKey: ['inventory-dashboard', selectedPg],
     queryFn: () => api.get(`/inventory/dashboard/?pg_id=${selectedPg}`).then(res => res.data),
     enabled: !!selectedPg
   });
+
+  const { data: suggestions, isLoading: suggestionsLoading } = useQuery({
+    queryKey: ['purchase-suggestions', selectedPg],
+    queryFn: () => api.get(`/inventory/purchase-suggestions/?pg_id=${selectedPg}`).then(res => res.data),
+    enabled: !!selectedPg
+  });
+
+  const isLoading = dashboardLoading || suggestionsLoading;
 
   const getRequiredStock = (itemName) => {
     if (!data?.required_stock) return 0;
@@ -133,6 +141,44 @@ const InventoryDashboard = () => {
                     </li>
                   ))}
                 </ul>
+              </div>
+            )}
+
+            {/* Smart Purchase Suggestions (AI/Menu-based predictions) */}
+            {suggestions && suggestions.length > 0 && (
+              <div className="bg-gradient-to-r from-violet-50 to-indigo-50 border border-indigo-100 rounded-xl p-6 shadow-sm space-y-4 hover:shadow-md transition-shadow duration-300">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center text-indigo-950 font-extrabold text-lg">
+                    <svg className="w-6 h-6 mr-2.5 text-indigo-600 animate-pulse" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
+                    </svg>
+                    <span>Smart Purchase Suggestions (Weekly Menu Forecast)</span>
+                  </div>
+                  <span className="text-xs font-semibold px-2.5 py-1 bg-indigo-100 text-indigo-800 rounded-full uppercase tracking-wider">
+                    Menu Predicted
+                  </span>
+                </div>
+                <p className="text-sm text-indigo-700">
+                  Based on the weekly menu schedule and current active resident counts, the following ingredient shortages are predicted:
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {suggestions.map((sug) => (
+                    <div 
+                      key={sug.id} 
+                      className="bg-white/80 backdrop-blur-sm p-4 rounded-lg border border-indigo-50 flex items-center justify-between hover:scale-[1.01] transition-transform duration-200"
+                    >
+                      <div>
+                        <h4 className="font-bold text-gray-800 text-base">{sug.item_name}</h4>
+                        <p className="text-xs text-gray-500 mt-0.5">Required: {sug.required_quantity} {sug.unit}</p>
+                      </div>
+                      <div className="text-right">
+                        <span className="inline-block px-3 py-1 bg-amber-50 text-amber-700 border border-amber-100 rounded-md font-extrabold text-sm">
+                          Buy +{sug.shortage_quantity} {sug.unit}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
               </div>
             )}
 

@@ -42,3 +42,13 @@ class GroceryItemSerializer(serializers.ModelSerializer):
 
         return attrs
 
+
+class PurchaseSuggestionSerializer(serializers.ModelSerializer):
+    item_name = serializers.CharField(source='item.name', read_only=True)
+    unit = serializers.CharField(source='item.unit', read_only=True)
+
+    class Meta:
+        model = PurchaseSuggestion
+        fields = ['id', 'item', 'item_name', 'unit', 'required_quantity', 'shortage_quantity', 'date']
+
+

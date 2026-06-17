@@ -15,6 +15,7 @@ const Sidebar = () => {
     { name: 'Chef Dashboard', path: '/chef-dashboard', roles: ['OWNER', 'CHEF'] },
     { name: 'Inventory', path: '/inventory/dashboard', roles: ['OWNER', 'CHEF'] },
     { name: 'Analytics', path: '/analytics', roles: ['OWNER'] },
+    { name: 'Billing', path: '/billing', roles: ['OWNER', 'MANAGER'] },
   ];
 
   const allowedItems = navItems.filter(item => user && item.roles.includes(user.role));
