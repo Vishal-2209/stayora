@@ -49,6 +49,7 @@ INSTALLED_APPS = [
     'meals',
     'inventory',
     'analytics_app',
+    'billing',
 ]
 
 MIDDLEWARE = [
@@ -61,6 +62,7 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    'billing.middleware.SubscriptionFeatureMiddleware',
 ]
 
 ROOT_URLCONF = 'core.urls'

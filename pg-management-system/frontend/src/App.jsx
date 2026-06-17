@@ -13,8 +13,12 @@ import MealsPage from './pages/MealsPage';
 import InventoryList from './pages/inventory/InventoryList';
 import InventoryForm from './pages/inventory/InventoryForm';
 import ConsumptionRules from './pages/inventory/ConsumptionRules';
+import InventoryDashboard from './pages/inventory/InventoryDashboard';
 import ChefDashboard from './pages/ChefDashboard';
 import AnalyticsPage from './pages/AnalyticsPage';
+import MenuListPage from './pages/MenuListPage';
+import CreateMenuPage from './pages/CreateMenuPage';
+import EditMenuPage from './pages/EditMenuPage';
 import ProtectedRoute from './routes/ProtectedRoute';
 
 function App() {
@@ -44,10 +48,15 @@ function App() {
             <Route element={<ProtectedRoute allowedRoles={['OWNER', 'CHEF', 'MANAGER']} />}>
               <Route path="/meals" element={<MealsPage />} />
               <Route path="/chef-dashboard" element={<ChefDashboard />} />
+              <Route path="/menus" element={<MenuListPage />} />
+              <Route path="/menus/new" element={<CreateMenuPage />} />
+              <Route path="/menus/:id/edit" element={<EditMenuPage />} />
             </Route>
+
 
             <Route element={<ProtectedRoute allowedRoles={['OWNER', 'CHEF']} />}>
               <Route path="/inventory" element={<InventoryList />} />
+              <Route path="/inventory/dashboard" element={<InventoryDashboard />} />
               <Route path="/inventory/rules" element={<ConsumptionRules />} />
               <Route path="/inventory/new" element={<InventoryForm />} />
               <Route path="/inventory/:id/edit" element={<InventoryForm />} />

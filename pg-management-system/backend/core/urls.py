@@ -28,6 +28,7 @@ urlpatterns = [
     path('api/attendance/', include('attendance.urls')),
     path('api/analytics/', include('analytics_app.urls')),
     path('api/inventory/', include('inventory.urls')),
+    path('api/billing/', include('billing.urls')),
 ]
 
 if settings.DEBUG:

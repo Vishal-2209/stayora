@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import InventoryItem, ConsumptionRule, PurchaseSuggestion
+from .models import InventoryItem, ConsumptionRule, PurchaseSuggestion, GroceryItem
 
 class InventoryItemSerializer(serializers.ModelSerializer):
     class Meta:
@@ -14,3 +14,31 @@ class ConsumptionRuleSerializer(serializers.ModelSerializer):
     class Meta:
         model = ConsumptionRule
         fields = '__all__'
+
+
+class GroceryItemSerializer(serializers.ModelSerializer):
+    pg_name = serializers.CharField(source='pg.name', read_only=True)
+
+    class Meta:
+        model = GroceryItem
+        fields = ['id', 'pg', 'pg_name', 'name', 'quantity', 'unit', 'minimum_stock']
+
+    def validate(self, attrs):
+        request = self.context.get('request')
+        pg = attrs.get('pg')
+        if not pg and request and request.user and request.user.role != 'OWNER':
+            pg = request.user.pg
+        elif not pg and self.instance:
+            pg = self.instance.pg
+
+        name = attrs.get('name', self.instance.name if self.instance else None)
+
+        queryset = GroceryItem.objects.filter(pg=pg, name=name)
+        if self.instance:
+            queryset = queryset.exclude(pk=self.instance.pk)
+
+        if queryset.exists():
+            raise serializers.ValidationError("A grocery item with this name already exists for this PG.")
+
+        return attrs
+

@@ -1,8 +1,9 @@
 from rest_framework import viewsets
 from rest_framework.permissions import IsAuthenticated
-from .models import InventoryItem, ConsumptionRule
-from .serializers import InventoryItemSerializer, ConsumptionRuleSerializer
+from .models import InventoryItem, ConsumptionRule, GroceryItem
+from .serializers import InventoryItemSerializer, ConsumptionRuleSerializer, GroceryItemSerializer
 from core.permissions import IsStaffOrChef
+from django_filters.rest_framework import DjangoFilterBackend
 
 class InventoryItemViewSet(viewsets.ModelViewSet):
     queryset = InventoryItem.objects.all().order_by('name')
@@ -91,3 +92,83 @@ def food_requirements(request):
         'predicted_headcount': headcount,
         'requirements': requirements
     })
+
+
+class GroceryItemViewSet(viewsets.ModelViewSet):
+    queryset = GroceryItem.objects.all().order_by('name')
+    serializer_class = GroceryItemSerializer
+    permission_classes = [IsAuthenticated, IsStaffOrChef]
+    filter_backends = [DjangoFilterBackend]
+    filterset_fields = ['pg', 'name']
+
+    def get_queryset(self):
+        queryset = GroceryItem.objects.all().order_by('name')
+        if self.request.user.role == 'OWNER':
+            return queryset
+        return queryset.filter(pg_id=self.request.user.pg_id)
+
+    def perform_create(self, serializer):
+        if self.request.user.role != 'OWNER' or not serializer.validated_data.get('pg'):
+            serializer.save(pg=self.request.user.pg)
+        else:
+            serializer.save()
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated, IsStaffOrChef])
+def inventory_dashboard(request):
+    pg_id = request.query_params.get('pg_id')
+    if request.user.role != 'OWNER':
+        pg_id = request.user.pg_id
+
+    if not pg_id:
+        from pgs.models import PG
+        first_pg = PG.objects.first()
+        pg_id = first_pg.id if first_pg else None
+
+    if not pg_id:
+        return Response({
+            "current_stock": [],
+            "required_stock": {},
+            "low_stock_alerts": []
+        })
+
+    from pgs.models import PG
+    from residents.models import Resident
+    from .services import InventoryCalculationService
+
+    try:
+        pg = PG.objects.get(id=pg_id)
+    except PG.DoesNotExist:
+        return Response({"error": "PG not found"}, status=400)
+
+    resident_count = Resident.objects.filter(room__pg=pg, status='ACTIVE').count()
+    required_stock = InventoryCalculationService.calculate_requirements(pg, resident_count)
+
+    items = InventoryItem.objects.filter(pg=pg).order_by('name')
+    current_stock = []
+    low_stock_alerts = []
+
+    for item in items:
+        is_low = item.current_stock < item.minimum_stock
+        item_data = {
+            "id": item.id,
+            "name": item.name,
+            "current_stock": item.current_stock,
+            "minimum_stock": item.minimum_stock,
+            "unit": item.unit,
+            "is_low": is_low
+        }
+        current_stock.append(item_data)
+        if is_low:
+            low_stock_alerts.append(item_data)
+
+    return Response({
+        "pg_name": pg.name,
+        "resident_count": resident_count,
+        "current_stock": current_stock,
+        "required_stock": required_stock,
+        "low_stock_alerts": low_stock_alerts
+    })
+
+

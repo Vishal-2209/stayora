@@ -21,6 +21,7 @@ const InventoryList = () => {
       <div className="flex justify-between items-center mb-6">
         <h2 className="text-2xl font-bold text-gray-800">Inventory Management</h2>
         <div className="space-x-4">
+          <Link to="/inventory/dashboard" className="bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700">Dashboard</Link>
           <Link to="/inventory/rules" className="bg-gray-600 text-white px-4 py-2 rounded-md hover:bg-gray-700">Consumption Rules</Link>
           <Link to="/inventory/new" className="bg-indigo-600 text-white px-4 py-2 rounded-md hover:bg-indigo-700">Add Item</Link>
         </div>

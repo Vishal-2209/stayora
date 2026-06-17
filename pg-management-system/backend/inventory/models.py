@@ -26,3 +26,18 @@ class PurchaseSuggestion(models.Model):
 
     def __str__(self):
         return f"Buy {self.quantity} {self.inventory_item.unit} of {self.inventory_item.name} on {self.date}"
+
+
+class GroceryItem(models.Model):
+    pg = models.ForeignKey('pgs.PG', on_delete=models.CASCADE, related_name='grocery_items', null=True, blank=True)
+    name = models.CharField(max_length=255)
+    quantity = models.FloatField(default=0.0)
+    unit = models.CharField(max_length=50, help_text="e.g., kg, liters, units")
+    minimum_stock = models.FloatField(default=0.0)
+
+    class Meta:
+        unique_together = ('pg', 'name')
+
+    def __str__(self):
+        return f"{self.name} ({self.quantity} {self.unit})"
+
