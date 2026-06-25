@@ -9,8 +9,9 @@ class Resident(models.Model):
     name = models.CharField(max_length=255)
     phone = models.CharField(max_length=20)
     email = models.EmailField(blank=True, null=True)
-    joining_date = models.DateField()
-    room = models.ForeignKey(Room, on_delete=models.SET_NULL, null=True, related_name='residents')
+    user = models.OneToOneField('accounts.User', on_delete=models.CASCADE, null=True, blank=True, related_name='resident_profile')
+    joining_date = models.DateField(auto_now_add=True)
+    room = models.ForeignKey(Room, on_delete=models.SET_NULL, null=True, blank=True, related_name='residents')
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.ACTIVE)
     face_embedding = models.JSONField(blank=True, null=True, help_text="Stored as a list of floats")
 

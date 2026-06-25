@@ -1,14 +1,17 @@
-import { useState } from 'react';
+import { useState, useRef, useCallback } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import Webcam from 'react-webcam';
 import api from '../services/api';
 
 const AttendancePage = () => {
   const queryClient = useQueryClient();
   const [file, setFile] = useState(null);
+  const [imageSrc, setImageSrc] = useState(null);
   const [pgId, setPgId] = useState('');
   const [scanType, setScanType] = useState('ENTRY');
   const [mealType, setMealType] = useState('');
   const [resultMessage, setResultMessage] = useState('');
+  const webcamRef = useRef(null);
 
   const { data: pgs } = useQuery({
     queryKey: ['pgs'],
@@ -31,15 +34,35 @@ const AttendancePage = () => {
       setResultMessage(`Success! Marked ${data.scan_type} for ${data.resident.name}`);
       queryClient.invalidateQueries(['attendance_logs']);
       setFile(null);
+      setImageSrc(null);
     },
     onError: (err) => {
       setResultMessage(`Failed: ${err.response?.data?.error || 'Unknown error'}`);
     }
   });
 
+  const capture = useCallback(() => {
+    const src = webcamRef.current.getScreenshot();
+    setImageSrc(src);
+    fetch(src)
+      .then(res => res.blob())
+      .then(blob => {
+        const capturedFile = new File([blob], 'attendance.jpg', { type: 'image/jpeg' });
+        setFile(capturedFile);
+      });
+  }, [webcamRef]);
+
+  const retake = () => {
+    setImageSrc(null);
+    setFile(null);
+  };
+
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (!file || !pgId) return;
+    if (!file || !pgId) {
+      setResultMessage('Failed: Please capture face and select PG.');
+      return;
+    }
     const formData = new FormData();
     formData.append('image', file);
     formData.append('pg_id', pgId);
@@ -78,12 +101,34 @@ const AttendancePage = () => {
               <option value="DINNER">Dinner</option>
             </select>
           </div>
+          
           <div>
-            <label className="block text-sm font-medium">Capture / Upload Face</label>
-            <input type="file" accept="image/*" capture="user" onChange={e => setFile(e.target.files[0])} required className="mt-1 block w-full px-3 py-2 border rounded-md" />
+            <label className="block text-sm font-medium mb-2">Live Photo Capture</label>
+            {!imageSrc ? (
+              <div className="flex flex-col items-start">
+                <Webcam
+                  audio={false}
+                  ref={webcamRef}
+                  screenshotFormat="image/jpeg"
+                  className="w-full max-w-md h-auto rounded-md border"
+                  videoConstraints={{ facingMode: "user" }}
+                />
+                <button type="button" onClick={capture} className="mt-2 bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700">
+                  Capture Frame
+                </button>
+              </div>
+            ) : (
+              <div className="flex flex-col items-start">
+                <img src={imageSrc} alt="Captured Face" className="w-full max-w-md h-auto rounded-md border" />
+                <button type="button" onClick={retake} className="mt-2 bg-gray-500 text-white px-4 py-2 rounded-md hover:bg-gray-600">
+                  Retake Photo
+                </button>
+              </div>
+            )}
           </div>
-          <button type="submit" disabled={markMutation.isPending} className="bg-indigo-600 text-white px-4 py-2 rounded-md hover:bg-indigo-700 disabled:bg-indigo-300">
-            {markMutation.isPending ? 'Processing...' : 'Mark Attendance'}
+
+          <button type="submit" disabled={markMutation.isPending || !file} className="bg-indigo-600 text-white px-4 py-2 rounded-md hover:bg-indigo-700 disabled:bg-indigo-300">
+            {markMutation.isPending ? 'Processing...' : 'Submit Attendance'}
           </button>
           
           {resultMessage && (

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import useAuthStore from '../store/useAuthStore';
 import api from '../services/api';
 
@@ -64,6 +64,11 @@ const LoginPage = () => {
         >
           Sign in
         </button>
+        <div className="text-center mt-4">
+          <Link to="/signup" className="text-sm text-indigo-600 hover:text-indigo-500">
+            Don't have an account? Sign up
+          </Link>
+        </div>
       </form>
     </div>
   );

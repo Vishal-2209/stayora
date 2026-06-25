@@ -2,6 +2,7 @@ import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-d
 import AuthLayout from './layouts/AuthLayout';
 import DashboardLayout from './layouts/DashboardLayout';
 import LoginPage from './pages/LoginPage';
+import SignupPage from './pages/SignupPage';
 import DashboardPage from './pages/DashboardPage';
 import PGList from './pages/pgs/PGList';
 import PGForm from './pages/pgs/PGForm';
@@ -9,7 +10,6 @@ import PGRooms from './pages/pgs/PGRooms';
 import ResidentList from './pages/residents/ResidentList';
 import ResidentForm from './pages/residents/ResidentForm';
 import AttendancePage from './pages/AttendancePage';
-import MealsPage from './pages/MealsPage';
 import InventoryList from './pages/inventory/InventoryList';
 import InventoryForm from './pages/inventory/InventoryForm';
 import ConsumptionRules from './pages/inventory/ConsumptionRules';
@@ -28,6 +28,7 @@ function App() {
       <Routes>
         <Route element={<AuthLayout />}>
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/signup" element={<SignupPage />} />
         </Route>
 
         <Route element={<ProtectedRoute />}>
@@ -48,7 +49,6 @@ function App() {
             </Route>
             
             <Route element={<ProtectedRoute allowedRoles={['OWNER', 'CHEF', 'MANAGER']} />}>
-              <Route path="/meals" element={<MealsPage />} />
               <Route path="/chef-dashboard" element={<ChefDashboard />} />
               <Route path="/menus" element={<MenuListPage />} />
               <Route path="/menus/new" element={<CreateMenuPage />} />

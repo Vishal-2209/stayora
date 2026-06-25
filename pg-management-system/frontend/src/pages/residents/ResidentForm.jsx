@@ -11,7 +11,6 @@ const ResidentForm = () => {
   const queryClient = useQueryClient();
   const { register, handleSubmit, reset } = useForm();
   const [selectedPg, setSelectedPg] = useState('');
-  const [images, setImages] = useState(null);
 
   const { data: pgs } = useQuery({
     queryKey: ['pgs'],
@@ -32,7 +31,11 @@ const ResidentForm = () => {
 
   useEffect(() => {
     if (resident) {
-      reset(resident);
+      reset({
+        username: resident.user?.username || '',
+        status: resident.status,
+        room: resident.room
+      });
       if (resident.room_details?.pg) {
         setSelectedPg(resident.room_details.pg);
       }
@@ -42,16 +45,6 @@ const ResidentForm = () => {
   const mutation = useMutation({
     mutationFn: async (data) => {
       const res = isEdit ? await api.put(`/residents/${id}/`, data) : await api.post('/residents/', data);
-      const residentId = res.data.id;
-      if (images && images.length > 0) {
-        for (let i = 0; i < images.length; i++) {
-          const formData = new FormData();
-          formData.append('image', images[i]);
-          await api.post(`/residents/${residentId}/upload_image/`, formData, {
-            headers: { 'Content-Type': 'multipart/form-data' }
-          });
-        }
-      }
       return res.data;
     },
     onSuccess: () => {
@@ -64,21 +57,24 @@ const ResidentForm = () => {
     }
   });
 
-  const deleteImageMutation = useMutation({
-    mutationFn: (imageId) => api.delete(`/residents/${id}/delete_image/`, { data: { image_id: imageId } }),
-    onSuccess: () => queryClient.invalidateQueries(['resident', id])
-  });
-
   const onSubmit = (data) => mutation.mutate(data);
 
   return (
     <div className="max-w-2xl mx-auto bg-white p-8 shadow rounded-lg mb-8">
-      <h2 className="text-2xl font-bold mb-6">{isEdit ? 'Edit Resident' : 'Add Resident'}</h2>
+      <h2 className="text-2xl font-bold mb-6">{isEdit ? 'Edit Tenant Room' : 'Add Tenant via Username'}</h2>
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
-        <div><label className="block text-sm font-medium">Name</label><input {...register('name')} required className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md" /></div>
-        <div><label className="block text-sm font-medium">Phone</label><input {...register('phone')} required className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md" /></div>
-        <div><label className="block text-sm font-medium">Email</label><input type="email" {...register('email')} className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md" /></div>
-        <div><label className="block text-sm font-medium">Joining Date</label><input type="date" {...register('joining_date')} required className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md" /></div>
+        
+        <div>
+          <label className="block text-sm font-medium">Tenant Username</label>
+          <input 
+            {...register('username')} 
+            required 
+            disabled={isEdit}
+            placeholder="Enter the tenant's registered username"
+            className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md disabled:bg-gray-100" 
+          />
+          {!isEdit && <p className="text-sm text-gray-500 mt-1">The tenant must have already created an account.</p>}
+        </div>
         
         <div>
           <label className="block text-sm font-medium">PG</label>
@@ -104,29 +100,10 @@ const ResidentForm = () => {
           </select>
         </div>
 
-        <div>
-          <label className="block text-sm font-medium">Upload Face Images (Multiple)</label>
-          <input type="file" multiple accept="image/*" onChange={(e) => setImages(e.target.files)} className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md" />
-        </div>
-
-        {isEdit && resident?.images?.length > 0 && (
-          <div>
-            <label className="block text-sm font-medium mb-2">Existing Images</label>
-            <div className="flex flex-wrap gap-4">
-              {resident.images.map(img => (
-                <div key={img.id} className="relative">
-                  <img src={import.meta.env.MODE === 'production' ? img.image : `http://localhost:8000${img.image}`} alt="Face" className="w-24 h-24 object-cover rounded-md shadow-sm" />
-                  <button type="button" onClick={() => deleteImageMutation.mutate(img.id)} className="absolute -top-2 -right-2 bg-red-600 text-white rounded-full w-6 h-6 flex items-center justify-center text-xs font-bold shadow-md hover:bg-red-700">x</button>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
         <div className="flex justify-end space-x-4">
           <button type="button" onClick={() => navigate('/residents')} className="px-4 py-2 border rounded-md hover:bg-gray-50" disabled={mutation.isPending}>Cancel</button>
           <button type="submit" disabled={mutation.isPending} className="px-4 py-2 bg-indigo-600 text-white rounded-md hover:bg-indigo-700 disabled:bg-indigo-400">
-            {mutation.isPending ? 'Processing (this may take a while first time)...' : 'Save'}
+            {mutation.isPending ? 'Processing...' : 'Save'}
           </button>
         </div>
       </form>

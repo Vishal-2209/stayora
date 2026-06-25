@@ -12,13 +12,41 @@ class ResidentViewSet(viewsets.ModelViewSet):
     serializer_class = ResidentSerializer
     permission_classes = [IsAuthenticated, IsOwnerOrManager]
     filter_backends = [filters.SearchFilter, DjangoFilterBackend]
-    search_fields = ['name', 'phone', 'email']
+    search_fields = ['name', 'phone', 'email', 'user__username']
     filterset_fields = ['status', 'room', 'room__pg']
 
     def get_queryset(self):
         if self.request.user.role == 'OWNER':
             return Resident.objects.all()
         return Resident.objects.filter(room__pg_id=self.request.user.pg_id)
+
+    def create(self, request, *args, **kwargs):
+        username = request.data.get('username')
+        if username:
+            # Assign existing resident by username
+            from django.contrib.auth import get_user_model
+            User = get_user_model()
+            try:
+                user = User.objects.get(username=username, role=User.Role.TENANT)
+                resident = Resident.objects.get(user=user)
+                
+                # Check if already assigned
+                if resident.room:
+                    return Response({'error': f'Tenant {username} is already assigned to a room.'}, status=status.HTTP_400_BAD_REQUEST)
+                
+                room_id = request.data.get('room')
+                if not room_id:
+                    return Response({'error': 'Room ID is required to assign tenant.'}, status=status.HTTP_400_BAD_REQUEST)
+                
+                resident.room_id = room_id
+                resident.save()
+                return Response(ResidentSerializer(resident).data, status=status.HTTP_200_OK)
+            except User.DoesNotExist:
+                return Response({'error': 'Tenant not found with that username.'}, status=status.HTTP_404_NOT_FOUND)
+            except Resident.DoesNotExist:
+                return Response({'error': 'Tenant profile incomplete.'}, status=status.HTTP_404_NOT_FOUND)
+        
+        return super().create(request, *args, **kwargs)
 
     @action(detail=True, methods=['post'])
     def upload_image(self, request, pk=None):

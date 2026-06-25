@@ -10,7 +10,6 @@ const Sidebar = () => {
     { name: 'PGs', path: '/pgs', roles: ['OWNER', 'MANAGER'] },
     { name: 'Residents', path: '/residents', roles: ['OWNER', 'MANAGER'] },
     { name: 'Attendance', path: '/attendance', roles: ['OWNER', 'MANAGER'] },
-    { name: 'Meals', path: '/meals', roles: ['OWNER', 'CHEF', 'MANAGER'] },
     { name: 'Menu', path: '/menus', roles: ['OWNER', 'CHEF', 'MANAGER'] },
     { name: 'Chef Dashboard', path: '/chef-dashboard', roles: ['OWNER', 'CHEF'] },
     { name: 'Inventory', path: '/inventory/dashboard', roles: ['OWNER', 'CHEF'] },
