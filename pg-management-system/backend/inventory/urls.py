@@ -6,7 +6,8 @@ from .views import (
     food_requirements, 
     GroceryItemViewSet,
     inventory_dashboard,
-    get_purchase_suggestions
+    get_purchase_suggestions,
+    add_stock
 )
 
 router = DefaultRouter()
@@ -18,6 +19,7 @@ urlpatterns = [
     path('requirements/', food_requirements, name='food-requirements'),
     path('dashboard/', inventory_dashboard, name='inventory-dashboard'),
     path('purchase-suggestions/', get_purchase_suggestions, name='purchase-suggestions'),
+    path('add-stock/', add_stock, name='add-stock'),
     path('', include(router.urls)),
 ]
 

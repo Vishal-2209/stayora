@@ -6,7 +6,6 @@ class User(AbstractUser):
         OWNER = 'OWNER', 'Owner'
         CHEF = 'CHEF', 'Chef'
         MANAGER = 'MANAGER', 'Manager'
-        TENANT = 'TENANT', 'Tenant'
     
     role = models.CharField(max_length=20, choices=Role.choices, default=Role.MANAGER)
     pg = models.ForeignKey('pgs.PG', on_delete=models.SET_NULL, null=True, blank=True, related_name='staff')

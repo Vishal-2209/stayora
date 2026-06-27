@@ -13,7 +13,9 @@ from .models import Attendance, FaceScanLog
 from .serializers import AttendanceSerializer
 from core.permissions import IsOwnerOrManager
 from analytics_app.models import MealAnalyticsLog
-
+from inventory.models import ConsumptionRule
+from meals.models import Meal
+from django.db import transaction
 class AttendanceViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class = AttendanceSerializer
     permission_classes = [IsAuthenticated, IsOwnerOrManager]
@@ -177,7 +179,8 @@ def face_recognition_scan(request):
             else:
                 attendance_type = 'EXIT'
 
-            five_minutes_ago = timezone.now() - timezone.timedelta(minutes=5)
+            now = timezone.now()
+            five_minutes_ago = now - timezone.timedelta(minutes=5)
             if latest_attendance and latest_attendance.timestamp >= five_minutes_ago:
                 FaceScanLog.objects.create(
                     resident=best_match,
@@ -189,11 +192,12 @@ def face_recognition_scan(request):
                     "resident_id": best_match.id,
                     "name": best_match.name,
                     "confidence": round(highest_similarity, 2),
-                    "attendance_type": latest_attendance.scan_type
+                    "attendance_type": latest_attendance.scan_type,
+                    "message": "Duplicate scan ignored."
                 }, status=status.HTTP_200_OK)
 
+            # 1. Log Attendance
             Attendance.objects.create(resident=best_match, scan_type=attendance_type)
-
             FaceScanLog.objects.create(
                 resident=best_match,
                 confidence=highest_similarity,
@@ -201,12 +205,54 @@ def face_recognition_scan(request):
                 status='SUCCESS'
             )
 
-            return Response({
+            # 2. Smart Meal Detection & Inventory Deduction
+            local_time = timezone.localtime(now)
+            hour = local_time.hour
+            minute = local_time.minute
+            current_time_float = hour + (minute / 60.0)
+
+            detected_meal_type = None
+            if 7.0 <= current_time_float <= 10.5:
+                detected_meal_type = 'BREAKFAST'
+            elif 12.5 <= current_time_float <= 15.5:
+                detected_meal_type = 'LUNCH'
+            elif 19.5 <= current_time_float <= 22.5:
+                detected_meal_type = 'DINNER'
+
+            meal_logged = False
+            if detected_meal_type:
+                # Check if already had this meal today
+                today = local_time.date()
+                already_had = MealAnalyticsLog.objects.filter(
+                    resident=best_match, 
+                    meal_type=detected_meal_type, 
+                    timestamp__date=today
+                ).exists()
+
+                if not already_had:
+                    with transaction.atomic():
+                        MealAnalyticsLog.objects.create(resident=best_match, meal_type=detected_meal_type)
+                        meal_logged = True
+                        
+                        # Inventory Deduction
+                        meal_obj = Meal.objects.filter(pg_id=pg_id, time_slot=detected_meal_type).first()
+                        if meal_obj:
+                            rules = ConsumptionRule.objects.filter(meal=meal_obj).select_related('inventory_item')
+                            for rule in rules:
+                                item = rule.inventory_item
+                                item.current_stock -= rule.quantity_per_person
+                                item.save()
+
+            response_data = {
                 "resident_id": best_match.id,
                 "name": best_match.name,
+                "room": best_match.room.room_number if best_match.room else None,
                 "confidence": round(highest_similarity, 2),
-                "attendance_type": attendance_type
-            }, status=status.HTTP_200_OK)
+                "attendance_type": attendance_type,
+                "meal_detected": detected_meal_type,
+                "meal_logged": meal_logged
+            }
+            return Response(response_data, status=status.HTTP_200_OK)
         else:
             FaceScanLog.objects.create(
                 resident=None,

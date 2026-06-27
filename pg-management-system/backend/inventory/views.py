@@ -262,5 +262,32 @@ def get_purchase_suggestions(request):
     serializer = PurchaseSuggestionSerializer(suggestions, many=True)
     return Response(serializer.data)
 
+from django.db import transaction
 
-
+@api_view(['POST'])
+@permission_classes([IsAuthenticated, IsOwnerOrChef])
+def add_stock(request):
+    pg_id = request.data.get('pg_id')
+    if request.user.role != 'OWNER':
+        pg_id = request.user.pg_id
+        
+    items = request.data.get('items', [])
+    if not pg_id or not items:
+        return Response({"error": "pg_id and items are required."}, status=400)
+        
+    try:
+        with transaction.atomic():
+            for item_data in items:
+                item_id = item_data.get('id')
+                quantity_added = float(item_data.get('quantity_added', 0))
+                
+                if quantity_added > 0:
+                    inventory_item = InventoryItem.objects.get(id=item_id, pg_id=pg_id)
+                    inventory_item.current_stock += quantity_added
+                    inventory_item.save()
+                    
+        return Response({"message": "Stock updated successfully"})
+    except InventoryItem.DoesNotExist:
+        return Response({"error": f"Item {item_id} not found in this PG."}, status=404)
+    except Exception as e:
+        return Response({"error": str(e)}, status=400)

@@ -12,7 +12,7 @@ class ResidentViewSet(viewsets.ModelViewSet):
     serializer_class = ResidentSerializer
     permission_classes = [IsAuthenticated, IsOwnerOrManager]
     filter_backends = [filters.SearchFilter, DjangoFilterBackend]
-    search_fields = ['name', 'phone', 'email', 'user__username']
+    search_fields = ['name', 'phone', 'email']
     filterset_fields = ['status', 'room', 'room__pg']
 
     def get_queryset(self):
@@ -21,32 +21,30 @@ class ResidentViewSet(viewsets.ModelViewSet):
         return Resident.objects.filter(room__pg_id=self.request.user.pg_id)
 
     def create(self, request, *args, **kwargs):
-        username = request.data.get('username')
-        if username:
-            # Assign existing resident by username
-            from django.contrib.auth import get_user_model
-            User = get_user_model()
-            try:
-                user = User.objects.get(username=username, role=User.Role.TENANT)
-                resident = Resident.objects.get(user=user)
-                
-                # Check if already assigned
-                if resident.room:
-                    return Response({'error': f'Tenant {username} is already assigned to a room.'}, status=status.HTTP_400_BAD_REQUEST)
-                
-                room_id = request.data.get('room')
-                if not room_id:
-                    return Response({'error': 'Room ID is required to assign tenant.'}, status=status.HTTP_400_BAD_REQUEST)
-                
-                resident.room_id = room_id
-                resident.save()
-                return Response(ResidentSerializer(resident).data, status=status.HTTP_200_OK)
-            except User.DoesNotExist:
-                return Response({'error': 'Tenant not found with that username.'}, status=status.HTTP_404_NOT_FOUND)
-            except Resident.DoesNotExist:
-                return Response({'error': 'Tenant profile incomplete.'}, status=status.HTTP_404_NOT_FOUND)
+        from django.db import transaction
         
-        return super().create(request, *args, **kwargs)
+        image_file = request.FILES.get('image')
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        
+        try:
+            with transaction.atomic():
+                resident = serializer.save()
+                
+                if image_file:
+                    resident_image = ResidentImage.objects.create(resident=resident, image=image_file)
+                    from .face_utils import get_face_embedding
+                    embedding, error = get_face_embedding(resident_image.image.path)
+                    
+                    if error:
+                        raise Exception(f"Face Error: {error}")
+                    
+                    resident.face_embedding = embedding
+                    resident.save()
+                    
+            return Response(self.get_serializer(resident).data, status=status.HTTP_201_CREATED)
+        except Exception as e:
+            return Response({'error': str(e)}, status=status.HTTP_400_BAD_REQUEST)
 
     @action(detail=True, methods=['post'])
     def upload_image(self, request, pk=None):
