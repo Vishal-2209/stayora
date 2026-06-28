@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router-dom';
+import toast from 'react-hot-toast';
+import ConfirmModal from '../components/ConfirmModal';
 import api from '../services/api';
 import useAuthStore from '../store/useAuthStore';
 
@@ -52,10 +54,20 @@ const MenuListPage = () => {
     }
   });
 
+  const [confirmModal, setConfirmModal] = useState({ isOpen: false, title: '', message: '', action: null });
+
   const handleDelete = (id) => {
-    if (window.confirm('Are you sure you want to delete this menu slot?')) {
-      deleteMutation.mutate(id);
-    }
+    setConfirmModal({
+      isOpen: true,
+      title: 'Delete Menu Slot',
+      message: 'Are you sure you want to delete this menu slot? This action cannot be undone.',
+      action: () => {
+        deleteMutation.mutate(id, {
+          onSuccess: () => toast.success('Menu slot deleted successfully.'),
+          onError: () => toast.error('Failed to delete menu slot.')
+        });
+      }
+    });
   };
 
   return (
@@ -179,6 +191,17 @@ const MenuListPage = () => {
           Please select a PG from the selector above to manage menus.
         </div>
       )}
+      
+      <ConfirmModal 
+        isOpen={confirmModal.isOpen}
+        title={confirmModal.title}
+        message={confirmModal.message}
+        onConfirm={() => {
+          if (confirmModal.action) confirmModal.action();
+          setConfirmModal({ ...confirmModal, isOpen: false });
+        }}
+        onCancel={() => setConfirmModal({ ...confirmModal, isOpen: false })}
+      />
     </div>
   );
 };

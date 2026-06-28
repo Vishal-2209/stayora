@@ -32,7 +32,7 @@ const PGRooms = () => {
     <div>
       <h2 className="text-2xl font-bold mb-6 text-gray-800">Manage Rooms for PG {pgId}</h2>
       
-      <form onSubmit={handleSubmit(addMutation.mutate)} className="bg-white p-4 shadow rounded-lg mb-8 flex space-x-4 items-end">
+      <form onSubmit={handleSubmit(addMutation.mutate)} className="bg-white p-4 shadow rounded-lg mb-8 flex flex-col md:flex-row gap-4 md:items-end">
         <div className="flex-1">
           <label className="block text-sm font-medium text-gray-700">Room Number</label>
           <input {...register('room_number')} required className="mt-1 block w-full border border-gray-300 rounded-md px-3 py-2" />
@@ -49,7 +49,8 @@ const PGRooms = () => {
       </form>
 
       <div className="bg-white shadow rounded-lg overflow-hidden">
-        <table className="min-w-full divide-y divide-gray-200">
+        <div className="overflow-x-auto">
+          <table className="min-w-full divide-y divide-gray-200">
           <thead className="bg-gray-50">
             <tr>
               <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Room</th>
@@ -71,6 +72,7 @@ const PGRooms = () => {
             ))}
           </tbody>
         </table>
+        </div>
       </div>
     </div>
   );

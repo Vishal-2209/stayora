@@ -1,5 +1,8 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
+import { useState } from 'react';
+import toast from 'react-hot-toast';
+import ConfirmModal from '../../components/ConfirmModal';
 import api from '../../services/api';
 
 const ConsumptionRules = () => {
@@ -34,7 +37,26 @@ const ConsumptionRules = () => {
     onSuccess: () => queryClient.invalidateQueries(['consumptionRules'])
   });
 
-  const onSubmit = (data) => addMutation.mutate(data);
+  const [confirmModal, setConfirmModal] = useState({ isOpen: false, title: '', message: '', action: null });
+
+  const handleDeleteOne = (id) => {
+    setConfirmModal({
+      isOpen: true,
+      title: 'Delete Rule',
+      message: 'Are you sure you want to delete this rule?',
+      action: () => {
+        deleteMutation.mutate(id, {
+          onSuccess: () => toast.success('Rule deleted successfully.'),
+          onError: () => toast.error('Failed to delete rule.')
+        });
+      }
+    });
+  };
+
+  const onSubmit = (data) => addMutation.mutate(data, {
+    onSuccess: () => toast.success('Rule added successfully.'),
+    onError: () => toast.error('Failed to add rule.')
+  });
 
   return (
     <div className="space-y-8">
@@ -91,7 +113,7 @@ const ConsumptionRules = () => {
                   <td className="px-6 py-4 whitespace-nowrap text-gray-500">{rule.item_name}</td>
                   <td className="px-6 py-4 whitespace-nowrap text-gray-500">{rule.quantity_per_person} {rule.unit}</td>
                   <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                    <button onClick={() => { if(window.confirm('Delete this rule?')) deleteMutation.mutate(rule.id); }} className="text-red-600 hover:text-red-900">Delete</button>
+                    <button onClick={() => handleDeleteOne(rule.id)} className="text-red-600 hover:text-red-900">Delete</button>
                   </td>
                 </tr>
               ))}
@@ -99,6 +121,16 @@ const ConsumptionRules = () => {
           </table>
         </div>
       </div>
+      <ConfirmModal 
+        isOpen={confirmModal.isOpen}
+        title={confirmModal.title}
+        message={confirmModal.message}
+        onConfirm={() => {
+          if (confirmModal.action) confirmModal.action();
+          setConfirmModal({ ...confirmModal, isOpen: false });
+        }}
+        onCancel={() => setConfirmModal({ ...confirmModal, isOpen: false })}
+      />
     </div>
   );
 };

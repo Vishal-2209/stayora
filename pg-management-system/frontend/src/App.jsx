@@ -1,8 +1,8 @@
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { Toaster } from 'react-hot-toast';
 import AuthLayout from './layouts/AuthLayout';
 import DashboardLayout from './layouts/DashboardLayout';
 import LoginPage from './pages/LoginPage';
-import SignupPage from './pages/SignupPage';
 import DashboardPage from './pages/DashboardPage';
 import PGList from './pages/pgs/PGList';
 import PGForm from './pages/pgs/PGForm';
@@ -20,15 +20,17 @@ import MenuListPage from './pages/MenuListPage';
 import CreateMenuPage from './pages/CreateMenuPage';
 import EditMenuPage from './pages/EditMenuPage';
 import BillingPage from './pages/BillingPage';
+import StaffList from './pages/staff/StaffList';
+import StaffForm from './pages/staff/StaffForm';
 import ProtectedRoute from './routes/ProtectedRoute';
 
 function App() {
   return (
     <Router>
+      <Toaster position="top-right" toastOptions={{ duration: 4000, style: { background: '#333', color: '#fff' } }} />
       <Routes>
         <Route element={<AuthLayout />}>
           <Route path="/login" element={<LoginPage />} />
-          <Route path="/signup" element={<SignupPage />} />
         </Route>
 
         <Route element={<ProtectedRoute />}>
@@ -46,6 +48,9 @@ function App() {
               <Route path="/residents/:id/edit" element={<ResidentForm />} />
               <Route path="/attendance" element={<AttendancePage />} />
               <Route path="/billing" element={<BillingPage />} />
+              <Route path="/staff" element={<StaffList />} />
+              <Route path="/staff/new" element={<StaffForm />} />
+              <Route path="/staff/:id/edit" element={<StaffForm />} />
             </Route>
             
             <Route element={<ProtectedRoute allowedRoles={['OWNER', 'CHEF', 'MANAGER']} />}>

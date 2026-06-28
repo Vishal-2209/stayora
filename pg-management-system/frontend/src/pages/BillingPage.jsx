@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import ConfirmModal from '../components/ConfirmModal';
 import api from '../services/api';
 import useAuthStore from '../store/useAuthStore';
 
@@ -61,6 +62,7 @@ const BillingPage = () => {
   const [selectedPg, setSelectedPg] = useState('');
   const [actionError, setActionError] = useState('');
   const [actionSuccess, setActionSuccess] = useState('');
+  const [confirmModal, setConfirmModal] = useState({ isOpen: false, title: '', message: '', action: null });
 
   const { data: pgs } = useQuery({
     queryKey: ['pgs'],
@@ -69,11 +71,11 @@ const BillingPage = () => {
 
   useEffect(() => {
     if (pgs && pgs.length > 0 && !selectedPg) {
-      setSelectedPg(pgs[0].id.toString());
+      setTimeout(() => setSelectedPg(pgs[0].id.toString()), 0);
     }
   }, [pgs, selectedPg]);
 
-  const { data: subscriptions, isLoading: isSubLoading } = useQuery({
+  const { data: subscriptions } = useQuery({
     queryKey: ['subscriptions'],
     queryFn: () => api.get('/billing/subscription/').then(res => res.data)
   });
@@ -167,9 +169,12 @@ const BillingPage = () => {
     if (targetRank > currentRank) {
       upgradeMutation.mutate(targetPlan);
     } else if (targetRank < currentRank) {
-      if (window.confirm(`Are you sure you want to downgrade to ${targetPlan}? This may restrict access to standard/premium features.`)) {
-        downgradeMutation.mutate(targetPlan);
-      }
+      setConfirmModal({
+        isOpen: true,
+        title: 'Downgrade Subscription',
+        message: `Are you sure you want to downgrade to ${targetPlan}? This may restrict access to standard/premium features.`,
+        action: () => downgradeMutation.mutate(targetPlan)
+      });
     }
   };
 
@@ -182,9 +187,12 @@ const BillingPage = () => {
   const handleCancel = () => {
     setActionError('');
     setActionSuccess('');
-    if (window.confirm('Are you sure you want to cancel your active subscription? You will lose premium benefits after the end date.')) {
-      cancelMutation.mutate();
-    }
+    setConfirmModal({
+      isOpen: true,
+      title: 'Cancel Subscription',
+      message: 'Are you sure you want to cancel your active subscription? You will lose premium benefits after the end date.',
+      action: () => cancelMutation.mutate()
+    });
   };
 
   const planRank = { BASIC: 1, STANDARD: 2, PREMIUM: 3 };
@@ -403,6 +411,17 @@ const BillingPage = () => {
           </div>
         </div>
       )}
+
+      <ConfirmModal 
+        isOpen={confirmModal.isOpen}
+        title={confirmModal.title}
+        message={confirmModal.message}
+        onConfirm={() => {
+          if (confirmModal.action) confirmModal.action();
+          setConfirmModal({ ...confirmModal, isOpen: false });
+        }}
+        onCancel={() => setConfirmModal({ ...confirmModal, isOpen: false })}
+      />
     </div>
   );
 };
