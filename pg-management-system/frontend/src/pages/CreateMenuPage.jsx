@@ -35,7 +35,7 @@ const CreateMenuPage = () => {
 
   useEffect(() => {
     if (pgs && pgs.length > 0 && !pgId) {
-      setPgId(pgs[0].id.toString());
+      setTimeout(() => setPgId(pgs[0].id.toString()), 0);
     }
   }, [pgs, pgId]);
 

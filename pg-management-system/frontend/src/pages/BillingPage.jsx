@@ -2,426 +2,185 @@ import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import ConfirmModal from '../components/ConfirmModal';
 import api from '../services/api';
-import useAuthStore from '../store/useAuthStore';
-
 const PLANS = [
   {
-    name: 'BASIC',
-    label: 'Basic Tier',
-    price: '₹0.00',
-    description: 'Essential management tools for small operations.',
-    features: [
-      'Room & Resident Management',
-      'PG Profile Configuration',
-      'Meal Schedules Tracking',
-      'Daily Attendance Logs',
-      'Standard Multi-tenancy Isolation'
-    ],
-    bgClass: 'bg-white border-gray-200',
-    btnClass: 'bg-gray-800 text-white hover:bg-gray-900',
-    badgeClass: 'bg-gray-100 text-gray-800 border-gray-200'
+    name: 'BASIC', label: 'Basic', price: '0',
+    description: 'Essential tools for small PG operations',
+    features: ['Room & Resident Management', 'PG Profile Configuration', 'Meal Schedules Tracking', 'Daily Attendance Logs', 'Standard Multi-tenancy'],
+    btnClass: 'bg-gray-900 hover:bg-gray-800 text-white',
   },
   {
-    name: 'STANDARD',
-    label: 'Standard Tier',
-    price: '₹3,999.00',
-    description: 'Advanced scheduling and full kitchen/grocery integrations.',
-    features: [
-      'Everything in Basic Tier',
-      'Weekly Menu Management Grid',
-      'Grocery Inventory Tracking (CRUD)',
-      'Ingredient Consumption Rules',
-      'Inventory calculations & shortages'
-    ],
-    bgClass: 'bg-indigo-50/50 border-indigo-200 ring-2 ring-indigo-500/20',
-    btnClass: 'bg-indigo-600 text-white hover:bg-indigo-700',
-    badgeClass: 'bg-indigo-100 text-indigo-800 border-indigo-200'
+    name: 'STANDARD', label: 'Standard', price: '3,999',
+    description: 'Advanced scheduling and kitchen integrations',
+    features: ['Everything in Basic', 'Weekly Menu Management Grid', 'Grocery Inventory Tracking', 'Ingredient Consumption Rules', 'Inventory Calculations & Alerts'],
+    btnClass: 'bg-indigo-600 hover:bg-indigo-700 text-white',
+    popular: true,
   },
   {
-    name: 'PREMIUM',
-    label: 'Premium Tier',
-    price: '₹7,999.00',
-    description: 'AI face recognition attendance & full analytics reporting.',
-    features: [
-      'Everything in Standard Tier',
-      'Biometric Face Recognition integration',
-      'Real-time automated scan attendance',
-      'Deep Analytics reports & trends',
-      'Headcount prediction engine'
-    ],
-    bgClass: 'bg-gradient-to-br from-violet-50 to-indigo-50 border-violet-300 ring-2 ring-violet-500/40',
-    btnClass: 'bg-gradient-to-r from-violet-600 to-indigo-600 text-white hover:from-violet-700 hover:to-indigo-700',
-    badgeClass: 'bg-violet-100 text-violet-800 border-violet-200'
-  }
+    name: 'PREMIUM', label: 'Premium', price: '7,999',
+    description: 'AI recognition and full analytics suite',
+    features: ['Everything in Standard', 'Biometric Face Recognition', 'Real-time Automated Scanning', 'Deep Analytics & Trends', 'Headcount Prediction Engine'],
+    btnClass: 'bg-gray-900 hover:bg-gray-800 text-white',
+  },
 ];
 
 const BillingPage = () => {
   const queryClient = useQueryClient();
-  const user = useAuthStore((state) => state.user);
-  const isOwner = user?.role === 'OWNER';
   const [selectedPg, setSelectedPg] = useState('');
   const [actionError, setActionError] = useState('');
   const [actionSuccess, setActionSuccess] = useState('');
   const [confirmModal, setConfirmModal] = useState({ isOpen: false, title: '', message: '', action: null });
 
-  const { data: pgs } = useQuery({
-    queryKey: ['pgs'],
-    queryFn: () => api.get('/pgs/').then(res => res.data)
-  });
+  const { data: pgs } = useQuery({ queryKey: ['pgs'], queryFn: () => api.get('/pgs/').then(res => res.data) });
 
   useEffect(() => {
-    if (pgs && pgs.length > 0 && !selectedPg) {
+    if (pgs?.length > 0 && !selectedPg) {
       setTimeout(() => setSelectedPg(pgs[0].id.toString()), 0);
     }
   }, [pgs, selectedPg]);
 
-  const { data: subscriptions } = useQuery({
-    queryKey: ['subscriptions'],
-    queryFn: () => api.get('/billing/subscription/').then(res => res.data)
-  });
+  const { data: subscriptions } = useQuery({ queryKey: ['subscriptions'], queryFn: () => api.get('/billing/subscription/').then(res => res.data) });
+  const { data: historyData } = useQuery({ queryKey: ['billing-history'], queryFn: () => api.get('/billing/subscription/history/').then(res => res.data) });
 
-  const { data: historyData } = useQuery({
-    queryKey: ['billing-history'],
-    queryFn: () => api.get('/billing/subscription/history/').then(res => res.data)
-  });
-
-  const activeSub = subscriptions?.find(
-    (sub) => sub.pg.toString() === selectedPg.toString()
-  );
-
-  const pgHistory = historyData?.filter(
-    (h) => h.pg.toString() === selectedPg.toString()
-  ) || [];
-
-  const purchaseMutation = useMutation({
-    mutationFn: (plan) => api.post('/billing/subscription/purchase/', { pg_id: selectedPg, plan }),
-    onSuccess: () => {
-      queryClient.invalidateQueries(['subscriptions']);
-      queryClient.invalidateQueries(['billing-history']);
-      setActionSuccess('Successfully purchased the subscription!');
-    },
-    onError: (err) => {
-      setActionError(err.response?.data?.error || 'Failed to purchase plan.');
-    }
-  });
-
-  const upgradeMutation = useMutation({
-    mutationFn: (plan) => api.post('/billing/subscription/upgrade/', { pg_id: selectedPg, plan }),
-    onSuccess: () => {
-      queryClient.invalidateQueries(['subscriptions']);
-      queryClient.invalidateQueries(['billing-history']);
-      setActionSuccess('Successfully upgraded the plan!');
-    },
-    onError: (err) => {
-      setActionError(err.response?.data?.error || 'Failed to upgrade plan.');
-    }
-  });
-
-  const downgradeMutation = useMutation({
-    mutationFn: (plan) => api.post('/billing/subscription/downgrade/', { pg_id: selectedPg, plan }),
-    onSuccess: () => {
-      queryClient.invalidateQueries(['subscriptions']);
-      queryClient.invalidateQueries(['billing-history']);
-      setActionSuccess('Successfully downgraded the plan.');
-    },
-    onError: (err) => {
-      setActionError(err.response?.data?.error || 'Failed to downgrade plan.');
-    }
-  });
-
-  const renewMutation = useMutation({
-    mutationFn: () => api.post('/billing/subscription/renew/', { pg_id: selectedPg }),
-    onSuccess: () => {
-      queryClient.invalidateQueries(['subscriptions']);
-      queryClient.invalidateQueries(['billing-history']);
-      setActionSuccess('Successfully renewed the subscription!');
-    },
-    onError: (err) => {
-      setActionError(err.response?.data?.error || 'Failed to renew subscription.');
-    }
-  });
-
-  const cancelMutation = useMutation({
-    mutationFn: () => api.post('/billing/subscription/cancel/', { pg_id: selectedPg }),
-    onSuccess: () => {
-      queryClient.invalidateQueries(['subscriptions']);
-      queryClient.invalidateQueries(['billing-history']);
-      setActionSuccess('Successfully cancelled the subscription.');
-    },
-    onError: (err) => {
-      setActionError(err.response?.data?.error || 'Failed to cancel subscription.');
-    }
-  });
-
-  const handlePlanAction = (targetPlan) => {
-    setActionError('');
-    setActionSuccess('');
-
-    if (!activeSub) {
-      purchaseMutation.mutate(targetPlan);
-      return;
-    }
-
-    const planRank = { BASIC: 1, STANDARD: 2, PREMIUM: 3 };
-    const currentRank = planRank[activeSub.plan] || 0;
-    const targetRank = planRank[targetPlan] || 0;
-
-    if (targetRank > currentRank) {
-      upgradeMutation.mutate(targetPlan);
-    } else if (targetRank < currentRank) {
-      setConfirmModal({
-        isOpen: true,
-        title: 'Downgrade Subscription',
-        message: `Are you sure you want to downgrade to ${targetPlan}? This may restrict access to standard/premium features.`,
-        action: () => downgradeMutation.mutate(targetPlan)
-      });
-    }
-  };
-
-  const handleRenew = () => {
-    setActionError('');
-    setActionSuccess('');
-    renewMutation.mutate();
-  };
-
-  const handleCancel = () => {
-    setActionError('');
-    setActionSuccess('');
-    setConfirmModal({
-      isOpen: true,
-      title: 'Cancel Subscription',
-      message: 'Are you sure you want to cancel your active subscription? You will lose premium benefits after the end date.',
-      action: () => cancelMutation.mutate()
-    });
-  };
-
+  const activeSub = subscriptions?.find(s => s.pg?.toString() === selectedPg?.toString());
+  const pgHistory = historyData?.filter(h => h.pg?.toString() === selectedPg?.toString()) || [];
   const planRank = { BASIC: 1, STANDARD: 2, PREMIUM: 3 };
   const currentPlan = activeSub?.is_active ? activeSub.plan : null;
 
+  const invalidateAll = () => { queryClient.invalidateQueries(['subscriptions']); queryClient.invalidateQueries(['billing-history']); };
+
+  const purchaseMutation = useMutation({ mutationFn: (plan) => api.post('/billing/subscription/purchase/', { pg_id: selectedPg, plan }), onSuccess: () => { invalidateAll(); setActionSuccess('Subscription purchased!'); }, onError: (e) => setActionError(e.response?.data?.error || 'Failed.') });
+  const upgradeMutation = useMutation({ mutationFn: (plan) => api.post('/billing/subscription/upgrade/', { pg_id: selectedPg, plan }), onSuccess: () => { invalidateAll(); setActionSuccess('Plan upgraded!'); }, onError: (e) => setActionError(e.response?.data?.error || 'Failed.') });
+  const downgradeMutation = useMutation({ mutationFn: (plan) => api.post('/billing/subscription/downgrade/', { pg_id: selectedPg, plan }), onSuccess: () => { invalidateAll(); setActionSuccess('Plan downgraded.'); }, onError: (e) => setActionError(e.response?.data?.error || 'Failed.') });
+  const renewMutation = useMutation({ mutationFn: () => api.post('/billing/subscription/renew/', { pg_id: selectedPg }), onSuccess: () => { invalidateAll(); setActionSuccess('Subscription renewed!'); }, onError: (e) => setActionError(e.response?.data?.error || 'Failed.') });
+  const cancelMutation = useMutation({ mutationFn: () => api.post('/billing/subscription/cancel/', { pg_id: selectedPg }), onSuccess: () => { invalidateAll(); setActionSuccess('Subscription cancelled.'); }, onError: (e) => setActionError(e.response?.data?.error || 'Failed.') });
+
+  const handlePlanAction = (target) => {
+    setActionError(''); setActionSuccess('');
+    if (!activeSub) { purchaseMutation.mutate(target); return; }
+    const current = planRank[activeSub.plan] || 0, targetRank = planRank[target] || 0;
+    if (targetRank > current) upgradeMutation.mutate(target);
+    else if (targetRank < current) setConfirmModal({ isOpen: true, title: 'Downgrade Plan', message: `Downgrade to ${target}? Some features may be restricted.`, action: () => downgradeMutation.mutate(target) });
+  };
+
   return (
-    <div className="space-y-8 max-w-7xl mx-auto pb-12">
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-        <div>
-          <h2 className="text-3xl font-extrabold text-gray-900 tracking-tight">Billing & Subscriptions</h2>
-          <p className="text-gray-500 mt-1">Select tiers, manage active subscriptions, and view invoices.</p>
-        </div>
+    <div className="space-y-6 max-w-5xl pb-8">
+      <div>
+        <h1 className="text-xl font-bold text-gray-900">Billing & Subscriptions</h1>
+        <p className="text-sm text-gray-500 mt-0.5">Manage plans and view transaction history.</p>
       </div>
 
-      {/* Select PG dropdown (Always render, but OWNER can switch PGs) */}
-      <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100 max-w-md">
-        <label className="block text-sm font-semibold text-gray-700 mb-2">Select PG Accommodation</label>
-        <select
-          value={selectedPg}
-          onChange={(e) => {
-            setSelectedPg(e.target.value);
-            setActionError('');
-            setActionSuccess('');
-          }}
-          disabled={!isOwner && pgs?.length <= 1}
-          className="w-full bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-indigo-500 focus:border-indigo-500 p-2.5"
-        >
-          <option value="" disabled>-- Select PG --</option>
-          {pgs?.map(pg => (
-            <option key={pg.id} value={pg.id}>{pg.name}</option>
-          ))}
+      <div className="card p-4 max-w-xs">
+        <label className="block text-xs font-medium text-gray-500 uppercase tracking-wide mb-1.5">Property</label>
+        <select value={selectedPg} onChange={e => { setSelectedPg(e.target.value); setActionError(''); setActionSuccess(''); }} className="w-full text-sm border border-gray-300 rounded-md px-3 py-2 bg-white focus:outline-none focus:ring-1 focus:ring-gray-900 focus:border-gray-900">
+          <option value="" disabled>Select PG</option>
+          {pgs?.map(pg => <option key={pg.id} value={pg.id}>{pg.name}</option>)}
         </select>
       </div>
 
-      {actionError && (
-        <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg flex items-center gap-2">
-          <svg className="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg>
-          <span className="text-sm font-medium">{actionError}</span>
-        </div>
-      )}
-
-      {actionSuccess && (
-        <div className="bg-emerald-50 border border-emerald-200 text-emerald-700 px-4 py-3 rounded-lg flex items-center gap-2">
-          <svg className="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-          <span className="text-sm font-medium">{actionSuccess}</span>
-        </div>
-      )}
+      {actionError && <div className="px-3 py-2.5 rounded-md bg-red-50 border border-red-200 text-red-700 text-sm">{actionError}</div>}
+      {actionSuccess && <div className="px-3 py-2.5 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-700 text-sm">{actionSuccess}</div>}
 
       {selectedPg && (
-        <div className="space-y-8">
-          {/* Active Subscription Overview Card */}
-          <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
-            <div className="p-6 md:p-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
-              <div className="space-y-2">
-                <span className="text-xs font-semibold uppercase tracking-wider text-gray-400">Current Subscription</span>
-                <div className="flex items-center gap-3">
-                  <h3 className="text-2xl font-bold text-gray-900">
-                    {activeSub?.is_active ? `${activeSub.plan} Tier` : 'No Active Subscription'}
-                  </h3>
-                  {activeSub?.is_active && (
-                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-green-100 text-green-800 border border-green-200">
-                      Active
-                    </span>
-                  )}
-                  {activeSub && !activeSub.is_active && (
-                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-red-100 text-red-800 border border-red-200">
-                      {activeSub.status}
-                    </span>
-                  )}
-                </div>
-                {activeSub && (
-                  <p className="text-sm text-gray-500">
-                    Renews/Expires on: <strong>{new Date(activeSub.end_date).toLocaleDateString()}</strong> (Started on: {new Date(activeSub.start_date).toLocaleDateString()})
-                  </p>
+        <div className="space-y-6">
+          {/* Active sub */}
+          <div className="card p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div>
+              <p className="text-xs font-medium text-gray-500 uppercase tracking-wide mb-1">Current Plan</p>
+              <div className="flex items-center gap-2">
+                <span className="text-base font-bold text-gray-900">{activeSub?.is_active ? `${activeSub.plan} Tier` : 'No Active Subscription'}</span>
+                {activeSub?.is_active && <span className="px-2 py-0.5 text-xs font-semibold bg-emerald-100 text-emerald-700 rounded">Active</span>}
+                {activeSub && !activeSub.is_active && <span className="px-2 py-0.5 text-xs font-semibold bg-red-100 text-red-700 rounded">{activeSub.status}</span>}
+              </div>
+              {activeSub && <p className="text-xs text-gray-500 mt-1">Expires {new Date(activeSub.end_date).toLocaleDateString()} &middot; Started {new Date(activeSub.start_date).toLocaleDateString()}</p>}
+            </div>
+            {activeSub?.is_active && (
+              <div className="flex gap-2">
+                <button onClick={() => { setActionError(''); setActionSuccess(''); renewMutation.mutate(); }} disabled={renewMutation.isPending} className="px-3 py-1.5 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 transition disabled:opacity-50">Renew +30d</button>
+                {activeSub.status !== 'CANCELLED' && (
+                  <button onClick={() => { setActionError(''); setActionSuccess(''); setConfirmModal({ isOpen: true, title: 'Cancel Subscription', message: 'Lose premium benefits after end date?', action: () => cancelMutation.mutate() }); }} disabled={cancelMutation.isPending} className="px-3 py-1.5 text-sm font-medium text-red-700 bg-red-50 border border-red-200 rounded-md hover:bg-red-100 transition disabled:opacity-50">Cancel</button>
                 )}
               </div>
-
-              {activeSub?.is_active && (
-                <div className="flex flex-wrap gap-3 w-full md:w-auto">
-                  <button
-                    onClick={handleRenew}
-                    disabled={renewMutation.isPending}
-                    className="flex-1 md:flex-initial px-4 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 font-semibold text-sm rounded-lg shadow-sm transition"
-                  >
-                    {renewMutation.isPending ? 'Renewing...' : 'Renew (Add 30 Days)'}
-                  </button>
-                  {activeSub.status !== 'CANCELLED' && (
-                    <button
-                      onClick={handleCancel}
-                      disabled={cancelMutation.isPending}
-                      className="flex-1 md:flex-initial px-4 py-2 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 font-semibold text-sm rounded-lg shadow-sm transition"
-                    >
-                      {cancelMutation.isPending ? 'Cancelling...' : 'Cancel Subscription'}
-                    </button>
-                  )}
-                </div>
-              )}
-            </div>
+            )}
           </div>
 
-          {/* Pricing Plans Tiers Grid */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+          {/* Plans */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {PLANS.map((plan) => {
               const isActive = currentPlan === plan.name;
-              const isDowngrade = activeSub && planRank[plan.name] < planRank[activeSub.plan];
               const isUpgrade = activeSub && planRank[plan.name] > planRank[activeSub.plan];
-
-              let actionBtnText = 'Get Started';
-              if (isActive) actionBtnText = 'Current Plan';
-              else if (isUpgrade) actionBtnText = 'Upgrade Tier';
-              else if (isDowngrade) actionBtnText = 'Downgrade Tier';
+              const isDowngrade = activeSub && planRank[plan.name] < planRank[activeSub.plan];
+              let btnText = 'Get Started';
+              if (isActive) btnText = 'Current Plan';
+              else if (isUpgrade) btnText = 'Upgrade';
+              else if (isDowngrade) btnText = 'Downgrade';
 
               return (
-                <div
-                  key={plan.name}
-                  className={`flex flex-col bg-white rounded-2xl border p-8 shadow-sm transition duration-200 hover:shadow-md ${plan.bgClass} relative`}
-                >
-                  {isActive && (
-                    <span className="absolute -top-3.5 right-6 inline-flex items-center px-3 py-1 rounded-full text-xs font-bold tracking-wide border bg-indigo-600 text-white border-indigo-700 shadow">
-                      Current Active Plan
-                    </span>
-                  )}
-                  <div className="space-y-4 flex-1">
-                    <div className="flex justify-between items-center">
-                      <span className={`px-3 py-0.5 rounded-full text-xs font-bold border ${plan.badgeClass}`}>
-                        {plan.label}
-                      </span>
+                <div key={plan.name} className={`card p-5 flex flex-col ${plan.popular ? 'ring-2 ring-indigo-600' : ''} ${isActive ? 'ring-2 ring-emerald-600' : ''}`}>
+                  <div className="mb-4">
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="text-sm font-semibold text-gray-900">{plan.label}</span>
+                      {plan.popular && !isActive && <span className="text-[10px] font-semibold text-indigo-600 bg-indigo-50 px-1.5 py-0.5 rounded">POPULAR</span>}
+                      {isActive && <span className="text-[10px] font-semibold text-emerald-600 bg-emerald-50 px-1.5 py-0.5 rounded">CURRENT</span>}
                     </div>
-                    <div className="flex items-baseline">
-                      <span className="text-4xl font-extrabold text-gray-900">{plan.price}</span>
-                      <span className="text-gray-500 ml-1">/month</span>
+                    <div className="flex items-baseline gap-0.5">
+                      <span className="text-2xl font-bold text-gray-900">₹{plan.price}</span>
+                      <span className="text-sm text-gray-500">/mo</span>
                     </div>
-                    <p className="text-sm text-gray-600">{plan.description}</p>
-                    
-                    <div className="border-t border-gray-100 pt-6">
-                      <h4 className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-4">Included Features</h4>
-                      <ul className="space-y-3">
-                        {plan.features.map((feat, idx) => (
-                          <li key={idx} className="flex items-start text-sm text-gray-700">
-                            <svg className="w-5 h-5 text-indigo-500 mr-2.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7" /></svg>
-                            <span>{feat}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
+                    <p className="text-xs text-gray-500 mt-1.5">{plan.description}</p>
                   </div>
-
-                  <div className="mt-8">
-                    <button
-                      onClick={() => handlePlanAction(plan.name)}
-                      disabled={isActive || purchaseMutation.isPending || upgradeMutation.isPending || downgradeMutation.isPending}
-                      className={`w-full py-3 px-4 rounded-xl font-bold text-sm shadow-sm transition ${
-                        isActive
-                          ? 'bg-gray-100 text-gray-400 cursor-default border border-gray-200 shadow-none'
-                          : plan.btnClass
-                      }`}
-                    >
-                      {actionBtnText}
-                    </button>
-                  </div>
+                  <ul className="space-y-2 mb-5 flex-1">
+                    {plan.features.map((f, i) => (
+                      <li key={i} className="flex items-start gap-2 text-sm text-gray-600">
+                        <svg className="w-4 h-4 text-gray-400 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" /></svg>
+                        {f}
+                      </li>
+                    ))}
+                  </ul>
+                  <button onClick={() => handlePlanAction(plan.name)} disabled={isActive || purchaseMutation.isPending || upgradeMutation.isPending || downgradeMutation.isPending} className={`w-full py-2 text-sm font-medium rounded-md transition disabled:opacity-40 ${isActive ? 'bg-gray-100 text-gray-400 cursor-default' : plan.btnClass}`}>
+                    {btnText}
+                  </button>
                 </div>
               );
             })}
           </div>
 
-          {/* Billing Transaction History Trail */}
-          <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
-            <div className="px-6 py-5 border-b border-gray-100">
-              <h3 className="text-lg font-bold text-gray-900">Billing History & Invoices</h3>
-              <p className="text-xs text-gray-400 mt-1">Audit log of all plans purchased, upgraded, downgraded, or renewed.</p>
+          {/* History */}
+          <div className="card overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-gray-100">
+              <h2 className="text-sm font-semibold text-gray-900">Billing History</h2>
             </div>
-            <div className="overflow-x-auto">
-              {pgHistory.length === 0 ? (
-                <div className="p-8 text-center text-gray-400 italic">No transactions recorded for this PG yet.</div>
-              ) : (
-                <table className="min-w-full divide-y divide-gray-200 text-sm text-left">
-                  <thead className="bg-gray-50 text-gray-500 font-semibold uppercase tracking-wider text-xs">
-                    <tr>
-                      <th className="px-6 py-4">Transaction Date</th>
-                      <th className="px-6 py-4">Action</th>
-                      <th className="px-6 py-4">Target Plan</th>
-                      <th className="px-6 py-4">Amount Charged</th>
-                      <th className="px-6 py-4">Notes</th>
-                    </tr>
-                  </thead>
-                  <tbody className="bg-white divide-y divide-gray-200 text-gray-700 font-medium">
-                    {pgHistory.map((history) => (
-                      <tr key={history.id}>
-                        <td className="px-6 py-4 whitespace-nowrap text-gray-500">
-                          {new Date(history.timestamp).toLocaleString()}
-                        </td>
-                        <td className="px-6 py-4">
-                          <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold ${
-                            history.action === 'PURCHASE' ? 'bg-green-100 text-green-800' :
-                            history.action === 'UPGRADE' ? 'bg-indigo-100 text-indigo-800' :
-                            history.action === 'RENEW' ? 'bg-sky-100 text-sky-800' :
-                            history.action === 'CANCEL' ? 'bg-rose-100 text-rose-800' :
-                            'bg-gray-100 text-gray-800'
-                          }`}>
-                            {history.action}
-                          </span>
-                        </td>
-                        <td className="px-6 py-4 font-bold">{history.plan}</td>
-                        <td className="px-6 py-4 font-bold text-gray-900">
-                          ₹{parseFloat(history.amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                        </td>
-                        <td className="px-6 py-4 text-gray-500 max-w-xs truncate">
-                          {history.notes || '-'}
-                        </td>
+            {pgHistory.length === 0 ? (
+              <div className="p-8 text-center text-sm text-gray-400">No transactions yet.</div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="min-w-full text-sm">
+                  <thead><tr className="border-b border-gray-100">
+                    <th className="px-5 py-2.5 text-left text-xs font-medium text-gray-500 uppercase tracking-wide">Date</th>
+                    <th className="px-5 py-2.5 text-left text-xs font-medium text-gray-500 uppercase tracking-wide">Action</th>
+                    <th className="px-5 py-2.5 text-left text-xs font-medium text-gray-500 uppercase tracking-wide">Plan</th>
+                    <th className="px-5 py-2.5 text-left text-xs font-medium text-gray-500 uppercase tracking-wide">Amount</th>
+                    <th className="px-5 py-2.5 text-left text-xs font-medium text-gray-500 uppercase tracking-wide">Notes</th>
+                  </tr></thead>
+                  <tbody className="divide-y divide-gray-50">
+                    {pgHistory.map(h => (
+                      <tr key={h.id} className="hover:bg-gray-50">
+                        <td className="px-5 py-3 text-gray-500 whitespace-nowrap">{new Date(h.timestamp).toLocaleDateString()}</td>
+                        <td className="px-5 py-3"><span className={`px-2 py-0.5 text-xs font-semibold rounded ${h.action === 'PURCHASE' ? 'bg-emerald-100 text-emerald-700' : h.action === 'UPGRADE' ? 'bg-indigo-100 text-indigo-700' : h.action === 'RENEW' ? 'bg-sky-100 text-sky-700' : h.action === 'CANCEL' ? 'bg-red-100 text-red-700' : 'bg-gray-100 text-gray-700'}`}>{h.action}</span></td>
+                        <td className="px-5 py-3 font-medium text-gray-900">{h.plan}</td>
+                        <td className="px-5 py-3 font-medium text-gray-900">₹{parseFloat(h.amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+                        <td className="px-5 py-3 text-gray-500 max-w-[180px] truncate">{h.notes || '-'}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
-              )}
-            </div>
+              </div>
+            )}
           </div>
         </div>
       )}
 
-      <ConfirmModal 
-        isOpen={confirmModal.isOpen}
-        title={confirmModal.title}
-        message={confirmModal.message}
-        onConfirm={() => {
-          if (confirmModal.action) confirmModal.action();
-          setConfirmModal({ ...confirmModal, isOpen: false });
-        }}
-        onCancel={() => setConfirmModal({ ...confirmModal, isOpen: false })}
-      />
+      <ConfirmModal isOpen={confirmModal.isOpen} title={confirmModal.title} message={confirmModal.message} onConfirm={() => { confirmModal.action?.(); setConfirmModal({ ...confirmModal, isOpen: false }); }} onCancel={() => setConfirmModal({ ...confirmModal, isOpen: false })} />
     </div>
   );
 };

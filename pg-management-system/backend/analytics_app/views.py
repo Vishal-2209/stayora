@@ -236,11 +236,6 @@ def billing_report(request):
 import csv
 from django.http import HttpResponse
 from io import BytesIO
-import openpyxl
-from reportlab.lib import colors
-from reportlab.lib.pagesizes import letter, landscape
-from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph
-from reportlab.lib.styles import getSampleStyleSheet
 from .models import MealAnalyticsLog
 
 @api_view(['GET'])
@@ -309,6 +304,7 @@ def export_data(request):
             return response
             
         elif file_format == 'excel':
+            import openpyxl
             wb = openpyxl.Workbook()
             ws = wb.active
             ws.title = "Report"
@@ -322,6 +318,10 @@ def export_data(request):
             return response
             
         elif file_format == 'pdf':
+            from reportlab.lib import colors
+            from reportlab.lib.pagesizes import letter, landscape
+            from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph
+            from reportlab.lib.styles import getSampleStyleSheet
             response = HttpResponse(content_type='application/pdf')
             response['Content-Disposition'] = f'attachment; filename="{filename}.pdf"'
             

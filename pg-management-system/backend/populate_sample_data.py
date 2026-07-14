@@ -1,10 +1,11 @@
 import os
 import sys
 import django
+import getpass
 from django.utils import timezone
 from datetime import timedelta
 
-sys.path.append('c:\\Users\\VISHAL\\Desktop\\PGPulse\\pg-management-system\\backend')
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'core.settings')
 django.setup()
 
@@ -17,6 +18,8 @@ from inventory.models import InventoryItem, ConsumptionRule, GroceryItem
 from attendance.models import FaceScanLog
 
 User = get_user_model()
+
+default_password = os.environ.get('SAMPLE_DATA_PASSWORD') or getpass.getpass('Enter password for sample users: ')
 
 print("=== STARTING SAMPLE DATA POPULATION ===")
 
@@ -52,7 +55,7 @@ owner = User.objects.create(
     role="OWNER",
     pg=pg_royal
 )
-owner.set_password("password123")
+owner.set_password(default_password)
 owner.save()
 
 manager_royal = User.objects.create(
@@ -61,7 +64,7 @@ manager_royal = User.objects.create(
     role="MANAGER",
     pg=pg_royal
 )
-manager_royal.set_password("password123")
+manager_royal.set_password(default_password)
 manager_royal.save()
 
 chef_royal = User.objects.create(
@@ -70,7 +73,7 @@ chef_royal = User.objects.create(
     role="CHEF",
     pg=pg_royal
 )
-chef_royal.set_password("password123")
+chef_royal.set_password(default_password)
 chef_royal.save()
 
 manager_elite = User.objects.create(
@@ -79,7 +82,7 @@ manager_elite = User.objects.create(
     role="MANAGER",
     pg=pg_elite
 )
-manager_elite.set_password("password123")
+manager_elite.set_password(default_password)
 manager_elite.save()
 
 chef_elite = User.objects.create(
@@ -88,7 +91,7 @@ chef_elite = User.objects.create(
     role="CHEF",
     pg=pg_elite
 )
-chef_elite.set_password("password123")
+chef_elite.set_password(default_password)
 chef_elite.save()
 
 # 3. Create Subscriptions
@@ -270,9 +273,9 @@ FaceScanLog.objects.create(
 )
 
 print("\n=== SAMPLE DATA POPULATED SUCCESSFULLY ===")
-print("Credentials to login on frontend:")
-print(" OWNER:   username: owner_global   | password: password123")
-print(" MANAGER (Royal Palace): username: manager_royal | password: password123")
-print(" CHEF (Royal Palace):    username: chef_royal    | password: password123")
-print(" MANAGER (Elite Living): username: manager_elite | password: password123")
-print(" CHEF (Elite Living):    username: chef_elite    | password: password123")
+print(f"Credentials to login on frontend (password: {default_password}):")
+print(" OWNER:   username: owner_global")
+print(" MANAGER (Royal Palace): username: manager_royal")
+print(" CHEF (Royal Palace):    username: chef_royal")
+print(" MANAGER (Elite Living): username: manager_elite")
+print(" CHEF (Elite Living):    username: chef_elite")

@@ -25,8 +25,9 @@ const ChefDashboard = () => {
 
   return (
     <div>
-      <div className="flex justify-between items-center mb-6">
-        <h2 className="text-2xl font-bold text-gray-800">Chef Dashboard (Food Requirements)</h2>
+      <div className="mb-4">
+        <h1 className="text-xl font-bold text-gray-900">Chef Dashboard</h1>
+        <p className="text-sm text-gray-500 mt-0.5">Food requirements calculator</p>
       </div>
 
       <div className="bg-white p-6 shadow rounded-lg mb-8">

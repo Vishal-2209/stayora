@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import ConfirmModal from '../components/ConfirmModal';
 import api from '../services/api';
@@ -24,9 +24,7 @@ const MEAL_TYPES = [
 
 const MenuListPage = () => {
   const queryClient = useQueryClient();
-  const navigate = useNavigate();
   const user = useAuthStore((state) => state.user);
-  const isOwner = user?.role === 'OWNER';
   const isWriteAllowed = ['OWNER', 'MANAGER'].includes(user?.role);
   const [selectedPg, setSelectedPg] = useState('');
 
@@ -37,7 +35,7 @@ const MenuListPage = () => {
 
   useEffect(() => {
     if (pgs && pgs.length > 0 && !selectedPg) {
-      setSelectedPg(pgs[0].id.toString());
+      setTimeout(() => setSelectedPg(pgs[0].id.toString()), 0);
     }
   }, [pgs, selectedPg]);
 

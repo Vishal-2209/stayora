@@ -42,14 +42,16 @@ const EditMenuPage = () => {
 
   useEffect(() => {
     if (menu) {
-      setPgId(menu.pg ? menu.pg.toString() : '');
-      setDayOfWeek(menu.day_of_week || '');
-      setMealType(menu.meal_type || '');
-      if (menu.items && menu.items.length > 0) {
-        setItems(menu.items.map(it => ({ id: it.id, item_name: it.item_name })));
-      } else {
-        setItems([{ id: null, item_name: '' }]);
-      }
+      setTimeout(() => {
+        setPgId(menu.pg ? menu.pg.toString() : '');
+        setDayOfWeek(menu.day_of_week || '');
+        setMealType(menu.meal_type || '');
+        if (menu.items && menu.items.length > 0) {
+          setItems(menu.items.map(it => ({ id: it.id, item_name: it.item_name })));
+        } else {
+          setItems([{ id: null, item_name: '' }]);
+        }
+      }, 0);
     }
   }, [menu]);
 

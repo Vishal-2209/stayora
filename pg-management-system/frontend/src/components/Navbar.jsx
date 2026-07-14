@@ -1,5 +1,5 @@
 import useAuthStore from '../store/useAuthStore';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import useLayoutStore from '../store/useLayoutStore';
 import api from '../services/api';
 
@@ -7,41 +7,48 @@ const Navbar = () => {
   const { user, logout, refreshToken } = useAuthStore();
   const { toggleMobileSidebar } = useLayoutStore();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const handleLogout = async () => {
     try {
-      if (refreshToken) {
-        await api.post('/logout/', { refresh: refreshToken });
-      }
-    } catch (e) {
-      console.error('Logout failed', e);
-    } finally {
+      if (refreshToken) await api.post('/logout/', { refresh: refreshToken });
+    } catch { /* silent */ }
+    finally {
       logout();
       navigate('/login');
     }
   };
 
+  const getPageTitle = () => {
+    const p = location.pathname;
+    if (p.includes('dashboard') || p.includes('chef-dashboard')) return 'Dashboard';
+    if (p.includes('pgs')) return 'PGs';
+    if (p.includes('residents')) return 'Residents';
+    if (p.includes('attendance')) return 'Attendance';
+    if (p.includes('menus')) return 'Menu';
+    if (p.includes('inventory')) return 'Inventory';
+    if (p.includes('analytics')) return 'Analytics';
+    if (p.includes('billing')) return 'Billing';
+    if (p.includes('staff')) return 'Staff';
+    return 'Dashboard';
+  };
+
   return (
-    <header className="bg-white shadow-sm flex items-center justify-between px-4 md:px-8 py-4 md:py-5 border-b border-gray-200 sticky top-0 z-10">
+    <header className="h-14 bg-white border-b border-gray-200 flex items-center justify-between px-4 md:px-6 shrink-0">
       <div className="flex items-center gap-3">
-        <button 
-          onClick={toggleMobileSidebar}
-          className="md:hidden p-2 -ml-2 text-gray-500 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors focus:outline-none"
-        >
-          <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6h16M4 12h16M4 18h16"></path>
-          </svg>
+        <button onClick={toggleMobileSidebar} className="md:hidden p-1.5 -ml-1.5 text-gray-500 hover:text-gray-900 rounded-md hover:bg-gray-100 transition">
+          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" /></svg>
         </button>
-        <div className="text-gray-800 text-base md:text-lg font-semibold tracking-wide flex items-center flex-wrap gap-2">
-          <span>Welcome, <span className="text-indigo-600 font-bold">{user?.first_name || user?.username}</span></span>
-          <span className="text-[10px] md:text-xs font-medium bg-indigo-100 text-indigo-700 px-2 py-0.5 md:py-1 rounded-full uppercase tracking-wider">{user?.role}</span>
-        </div>
+        <img src="/logo.png" alt="" className="h-5 w-5 object-contain md:hidden" />
+        <h1 className="text-sm font-semibold text-gray-900">{getPageTitle()}</h1>
       </div>
-      <div>
-        <button
-          onClick={handleLogout}
-          className="text-sm text-red-600 hover:text-red-800 font-medium px-4 py-2 transition-colors rounded-md hover:bg-red-50"
-        >
+
+      <div className="flex items-center gap-3">
+        <span className="hidden sm:inline text-sm text-gray-600">{user?.first_name || user?.username}</span>
+        <div className="w-8 h-8 rounded-md bg-gray-100 flex items-center justify-center text-xs font-semibold text-gray-600">
+          {(user?.first_name?.[0] || user?.username?.[0] || '?').toUpperCase()}
+        </div>
+        <button onClick={handleLogout} className="text-sm text-gray-500 hover:text-gray-900 font-medium px-2 py-1 rounded-md hover:bg-gray-100 transition">
           Logout
         </button>
       </div>

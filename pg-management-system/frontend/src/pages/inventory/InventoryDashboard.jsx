@@ -2,11 +2,8 @@ import { useState, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import api from '../../services/api';
-import useAuthStore from '../../store/useAuthStore';
 
 const InventoryDashboard = () => {
-  const user = useAuthStore((state) => state.user);
-  const isOwner = user?.role === 'OWNER';
   const [selectedPg, setSelectedPg] = useState('');
 
   const { data: pgs } = useQuery({
@@ -16,7 +13,7 @@ const InventoryDashboard = () => {
 
   useEffect(() => {
     if (pgs && pgs.length > 0 && !selectedPg) {
-      setSelectedPg(pgs[0].id.toString());
+      setTimeout(() => setSelectedPg(pgs[0].id.toString()), 0);
     }
   }, [pgs, selectedPg]);
 

@@ -5,10 +5,9 @@ import { useEffect } from 'react';
 import toast from 'react-hot-toast';
 import api from '../../services/api';
 
-const AMENITIES_LIST = [
-  'WiFi', 'AC', 'Food Included', 'Laundry', 
-  'RO Water', 'Housekeeping', 'Power Backup', 'Parking', 'TV'
-];
+const AMENITIES = ['WiFi', 'AC', 'Food Included', 'Laundry', 'RO Water', 'Housekeeping', 'Power Backup', 'Parking', 'TV'];
+
+const inputClass = "w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-1 focus:ring-gray-900 focus:border-gray-900 transition";
 
 const PGForm = () => {
   const { id } = useParams();
@@ -17,124 +16,73 @@ const PGForm = () => {
   const queryClient = useQueryClient();
   const { register, handleSubmit, reset } = useForm();
 
-  const { data: pgData } = useQuery({
-    queryKey: ['pg', id],
-    queryFn: () => api.get(`/pgs/${id}/`).then(res => res.data),
-    enabled: isEdit
-  });
+  const { data: pgData } = useQuery({ queryKey: ['pg', id], queryFn: () => api.get(`/pgs/${id}/`).then(res => res.data), enabled: isEdit });
 
   useEffect(() => {
     if (pgData) {
-      // Convert comma-separated string back to array for checkboxes
-      const formattedData = { ...pgData };
-      if (formattedData.amenities) {
-        formattedData.amenities_array = formattedData.amenities.split(',').map(s => s.trim());
-      } else {
-        formattedData.amenities_array = [];
-      }
-      reset(formattedData);
+      const d = { ...pgData };
+      d.amenities_array = d.amenities ? d.amenities.split(',').map(s => s.trim()) : [];
+      reset(d);
     }
   }, [pgData, reset]);
 
   const mutation = useMutation({
     mutationFn: async (data) => {
-      // Convert amenities array back to comma-separated string
       const payload = { ...data };
       payload.amenities = payload.amenities_array ? payload.amenities_array.join(', ') : '';
       delete payload.amenities_array;
-
       const res = isEdit ? await api.put(`/pgs/${id}/`, payload) : await api.post('/pgs/', payload);
       return res.data;
     },
-    onSuccess: () => {
-      toast.success(isEdit ? 'PG updated successfully!' : 'PG added successfully!');
-      queryClient.invalidateQueries(['pgs']);
-      navigate('/pgs');
-    },
-    onError: (err) => {
-      console.error(err);
-      toast.error('Error saving PG: ' + JSON.stringify(err.response?.data || err.message));
-    }
+    onSuccess: () => { toast.success(isEdit ? 'PG updated.' : 'PG created.'); queryClient.invalidateQueries(['pgs']); navigate('/pgs'); },
+    onError: (err) => toast.error('Error: ' + JSON.stringify(err.response?.data || err.message))
   });
 
-  const onSubmit = (data) => mutation.mutate(data);
-
   return (
-    <div className="max-w-4xl mx-auto bg-white subtle-shadow p-8 rounded-2xl mb-8 border border-gray-100">
-      <h2 className="text-3xl font-extrabold mb-8 text-gray-800 tracking-tight">{isEdit ? 'Edit PG Specifications' : 'Add New PG'}</h2>
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
-        
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {/* Basic Details */}
-          <div className="md:col-span-2"><h3 className="text-lg font-semibold border-b pb-2">Basic Details</h3></div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700">PG Name</label>
-            <input {...register('name')} required className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md" />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700">Capacity</label>
-            <input type="number" {...register('capacity')} required className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md" />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700">Gender Type</label>
-            <select {...register('gender_type')} className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md bg-white">
-              <option value="COED">Co-ed</option>
-              <option value="MALE">Male</option>
-              <option value="FEMALE">Female</option>
-            </select>
-          </div>
-          <div className="md:col-span-2">
-            <label className="block text-sm font-medium text-gray-700">Address</label>
-            <textarea {...register('address')} required className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md" rows="2" />
-          </div>
-
-          {/* Manager Details */}
-          <div className="md:col-span-2 mt-4"><h3 className="text-lg font-semibold border-b pb-2">Manager Contact</h3></div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700">Manager Name</label>
-            <input {...register('manager_name')} className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md" />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700">Manager Phone</label>
-            <input {...register('manager_phone')} className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md" />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700">Manager Email</label>
-            <input type="email" {...register('manager_email')} className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md" />
-          </div>
-
-          {/* Facilities and Rules */}
-          <div className="md:col-span-2 mt-4"><h3 className="text-lg font-semibold border-b pb-2">Facilities & Rules</h3></div>
-          <div className="md:col-span-2">
-            <label className="block text-sm font-medium text-gray-700 mb-3">Select Amenities</label>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 bg-gray-50 p-4 rounded-lg border border-gray-200">
-              {AMENITIES_LIST.map(amenity => (
-                <label key={amenity} className="flex items-center space-x-2 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    value={amenity}
-                    {...register('amenities_array')}
-                    className="w-4 h-4 text-indigo-600 border-gray-300 rounded focus:ring-indigo-500"
-                  />
-                  <span className="text-sm text-gray-700">{amenity}</span>
-                </label>
-              ))}
-            </div>
-          </div>
-          <div className="md:col-span-2">
-            <label className="block text-sm font-medium text-gray-700">Additional PG Rules (Optional)</label>
-            <textarea {...register('rules')} className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md" rows="3" placeholder="E.g. No entry after 10 PM, visitors allowed only in lobby area..." />
+    <div className="max-w-3xl">
+      <h1 className="text-xl font-bold text-gray-900 mb-4">{isEdit ? 'Edit PG' : 'Add New PG'}</h1>
+      <form onSubmit={handleSubmit((d) => mutation.mutate(d))} className="card p-5 space-y-5">
+        <div>
+          <p className="text-xs font-medium text-gray-500 uppercase tracking-wide mb-3">Basic Details</p>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div><label className="block text-sm font-medium text-gray-700 mb-1">Name</label><input {...register('name')} required className={inputClass} /></div>
+            <div><label className="block text-sm font-medium text-gray-700 mb-1">Capacity</label><input type="number" {...register('capacity')} required className={inputClass} /></div>
+            <div><label className="block text-sm font-medium text-gray-700 mb-1">Gender</label><select {...register('gender_type')} className={inputClass}><option value="COED">Co-ed</option><option value="MALE">Male</option><option value="FEMALE">Female</option></select></div>
+            <div className="md:col-span-2"><label className="block text-sm font-medium text-gray-700 mb-1">Address</label><textarea {...register('address')} required className={inputClass} rows={2} /></div>
           </div>
         </div>
 
-        <div className="flex justify-end space-x-4 pt-6 border-t mt-6">
-          <button type="button" onClick={() => navigate('/pgs')} className="px-4 py-2 border rounded-md text-gray-700 hover:bg-gray-50">Cancel</button>
-          <button type="submit" className="px-4 py-2 bg-indigo-600 text-white rounded-md hover:bg-indigo-700 disabled:bg-indigo-400" disabled={mutation.isPending}>
-            {mutation.isPending ? 'Saving...' : 'Save'}
+        <div className="border-t border-gray-100 pt-5">
+          <p className="text-xs font-medium text-gray-500 uppercase tracking-wide mb-3">Manager Contact</p>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div><label className="block text-sm font-medium text-gray-700 mb-1">Name</label><input {...register('manager_name')} className={inputClass} /></div>
+            <div><label className="block text-sm font-medium text-gray-700 mb-1">Phone</label><input {...register('manager_phone')} className={inputClass} /></div>
+            <div><label className="block text-sm font-medium text-gray-700 mb-1">Email</label><input type="email" {...register('manager_email')} className={inputClass} /></div>
+          </div>
+        </div>
+
+        <div className="border-t border-gray-100 pt-5">
+          <p className="text-xs font-medium text-gray-500 uppercase tracking-wide mb-3">Facilities</p>
+          <div className="grid grid-cols-3 md:grid-cols-5 gap-3">
+            {AMENITIES.map(a => (
+              <label key={a} className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
+                <input type="checkbox" value={a} {...register('amenities_array')} className="rounded border-gray-300" />
+                {a}
+              </label>
+            ))}
+          </div>
+          <div className="mt-4"><label className="block text-sm font-medium text-gray-700 mb-1">Rules (optional)</label><textarea {...register('rules')} className={inputClass} rows={2} placeholder="e.g. No entry after 10 PM" /></div>
+        </div>
+
+        <div className="flex justify-end gap-2 pt-4 border-t border-gray-100">
+          <button type="button" onClick={() => navigate('/pgs')} className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 transition">Cancel</button>
+          <button type="submit" disabled={mutation.isPending} className="px-4 py-2 text-sm font-medium text-white bg-gray-900 rounded-md hover:bg-gray-800 disabled:opacity-50 transition">
+            {mutation.isPending ? 'Saving...' : isEdit ? 'Update' : 'Create'}
           </button>
         </div>
       </form>
     </div>
   );
 };
+
 export default PGForm;

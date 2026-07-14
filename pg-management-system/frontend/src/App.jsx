@@ -27,7 +27,27 @@ import ProtectedRoute from './routes/ProtectedRoute';
 function App() {
   return (
     <Router>
-      <Toaster position="top-right" toastOptions={{ duration: 4000, style: { background: '#333', color: '#fff' } }} />
+      <Toaster
+        position="top-right"
+        toastOptions={{
+          duration: 4000,
+          style: {
+            background: '#1e293b',
+            color: '#f8fafc',
+            borderRadius: '12px',
+            padding: '12px 16px',
+            fontSize: '14px',
+            fontWeight: '500',
+            boxShadow: '0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1)',
+          },
+          success: {
+            iconTheme: { primary: '#10b981', secondary: '#f8fafc' },
+          },
+          error: {
+            iconTheme: { primary: '#ef4444', secondary: '#f8fafc' },
+          },
+        }}
+      />
       <Routes>
         <Route element={<AuthLayout />}>
           <Route path="/login" element={<LoginPage />} />

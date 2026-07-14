@@ -84,12 +84,9 @@ const StaffList = () => {
   if (isLoading) return <div className="p-8 text-center text-gray-500">Loading staff...</div>;
 
   return (
-    <div className="space-y-6 animate-fade-in-up">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <h2 className="text-2xl font-extrabold text-gray-900 tracking-tight">Staff Management</h2>
-          <p className="text-gray-500 text-sm mt-1">Manage your managers and chefs across all PGs.</p>
-        </div>
+    <div className="space-y-4">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+        <h1 className="text-xl font-bold text-gray-900">Staff Management</h1>
         <Link
           to="/staff/new"
           className="bg-indigo-600 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-indigo-700 transition shadow-sm"
