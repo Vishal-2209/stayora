@@ -13,6 +13,8 @@ DEBUG = os.environ.get('DJANGO_DEBUG', '0') == '1'
 ALLOWED_HOSTS = os.environ.get('DJANGO_ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',')
 
 INSTALLED_APPS = [
+    'unfold',
+    'unfold.contrib.forms',
     'django.contrib.admin',
     'django.contrib.auth',
     'django.contrib.contenttypes',
@@ -52,7 +54,7 @@ ROOT_URLCONF = 'core.urls'
 TEMPLATES = [
     {
         'BACKEND': 'django.template.backends.django.DjangoTemplates',
-        'DIRS': [],
+        'DIRS': [BASE_DIR / 'templates'],
         'APP_DIRS': True,
         'OPTIONS': {
             'context_processors': [
@@ -106,7 +108,8 @@ USE_I18N = True
 USE_TZ = True
 
 STATIC_URL = 'static/'
-STATIC_ROOT = BASE_DIR / 'static'
+STATIC_ROOT = BASE_DIR / 'staticfiles'
+STATICFILES_DIRS = [BASE_DIR / 'static']
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 
@@ -168,5 +171,69 @@ LOGGING = {
             'level': os.environ.get('DJANGO_LOG_LEVEL', 'WARNING'),
             'propagate': False,
         },
+    },
+}
+
+
+# Unfold Admin Theme
+UNFOLD = {
+    "SITE_TITLE": "PGPulse Admin",
+    "SITE_HEADER": "PGPulse",
+    "SITE_SYMBOL": "speed",
+    "SITE_LOGO": lambda request: "https://pgpulse-1.onrender.com/logo.png",
+    "SHOW_HISTORY": True,
+    "SHOW_VIEW_ON_SITE": False,
+    "SIDEBAR": {
+        "show_search": True,
+        "show_all_applications": False,
+        "navigation": [
+            {
+                "title": "Accounts",
+                "separator": True,
+                "collapsible": True,
+                "items": [
+                    {"title": "Users", "icon": "person", "link": "/admin/accounts/user/"},
+                ],
+            },
+            {
+                "title": "PG Management",
+                "separator": True,
+                "collapsible": True,
+                "items": [
+                    {"title": "PGs", "icon": "home", "link": "/admin/pgs/pg/"},
+                    {"title": "Rooms", "icon": "door_front", "link": "/admin/pgs/room/"},
+                    {"title": "Residents", "icon": "group", "link": "/admin/residents/resident/"},
+                ],
+            },
+            {
+                "title": "Operations",
+                "separator": True,
+                "collapsible": True,
+                "items": [
+                    {"title": "Attendance", "icon": "check_circle", "link": "/admin/attendance/attendance/"},
+                    {"title": "Face Scans", "icon": "face", "link": "/admin/attendance/facescanlog/"},
+                    {"title": "Meals", "icon": "restaurant", "link": "/admin/meals/meal/"},
+                    {"title": "Menus", "icon": "menu_book", "link": "/admin/meals/menu/"},
+                ],
+            },
+            {
+                "title": "Inventory",
+                "separator": True,
+                "collapsible": True,
+                "items": [
+                    {"title": "Items", "icon": "inventory_2", "link": "/admin/inventory/inventoryitem/"},
+                    {"title": "Consumption Rules", "icon": "rule", "link": "/admin/inventory/consumptionrule/"},
+                ],
+            },
+            {
+                "title": "Analytics & Billing",
+                "separator": True,
+                "collapsible": True,
+                "items": [
+                    {"title": "Analytics Logs", "icon": "bar_chart", "link": "/admin/analytics_app/mealanalyticslog/"},
+                    {"title": "Subscriptions", "icon": "payments", "link": "/admin/billing/subscription/"},
+                ],
+            },
+        ],
     },
 }
