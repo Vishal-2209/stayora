@@ -181,6 +181,7 @@ UNFOLD = {
     "SITE_HEADER": "PGPulse",
     "SITE_SYMBOL": "speed",
     "SITE_LOGO": lambda request: "https://pgpulse-1.onrender.com/logo.png",
+    "THEME": "light",
     "SHOW_HISTORY": True,
     "SHOW_VIEW_ON_SITE": False,
     "SIDEBAR": {
