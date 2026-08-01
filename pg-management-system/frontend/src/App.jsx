@@ -17,11 +17,8 @@ import InventoryDashboard from './pages/inventory/InventoryDashboard';
 import ChefDashboard from './pages/ChefDashboard';
 import AnalyticsPage from './pages/AnalyticsPage';
 import MenuListPage from './pages/MenuListPage';
-import CreateMenuPage from './pages/CreateMenuPage';
-import EditMenuPage from './pages/EditMenuPage';
 import BillingPage from './pages/BillingPage';
 import StaffList from './pages/staff/StaffList';
-import StaffForm from './pages/staff/StaffForm';
 import ProtectedRoute from './routes/ProtectedRoute';
 
 function App() {
@@ -60,24 +57,16 @@ function App() {
             
             <Route element={<ProtectedRoute allowedRoles={['OWNER', 'MANAGER']} />}>
               <Route path="/pgs" element={<PGList />} />
-              <Route path="/pgs/new" element={<PGForm />} />
-              <Route path="/pgs/:id/edit" element={<PGForm />} />
               <Route path="/pgs/:pgId/rooms" element={<PGRooms />} />
               <Route path="/residents" element={<ResidentList />} />
-              <Route path="/residents/new" element={<ResidentForm />} />
-              <Route path="/residents/:id/edit" element={<ResidentForm />} />
               <Route path="/attendance" element={<AttendancePage />} />
               <Route path="/billing" element={<BillingPage />} />
               <Route path="/staff" element={<StaffList />} />
-              <Route path="/staff/new" element={<StaffForm />} />
-              <Route path="/staff/:id/edit" element={<StaffForm />} />
             </Route>
             
             <Route element={<ProtectedRoute allowedRoles={['OWNER', 'CHEF', 'MANAGER']} />}>
               <Route path="/chef-dashboard" element={<ChefDashboard />} />
               <Route path="/menus" element={<MenuListPage />} />
-              <Route path="/menus/new" element={<CreateMenuPage />} />
-              <Route path="/menus/:id/edit" element={<EditMenuPage />} />
             </Route>
 
 
@@ -85,8 +74,6 @@ function App() {
               <Route path="/inventory" element={<InventoryList />} />
               <Route path="/inventory/dashboard" element={<InventoryDashboard />} />
               <Route path="/inventory/rules" element={<ConsumptionRules />} />
-              <Route path="/inventory/new" element={<InventoryForm />} />
-              <Route path="/inventory/:id/edit" element={<InventoryForm />} />
             </Route>
 
             <Route element={<ProtectedRoute allowedRoles={['OWNER']} />}>

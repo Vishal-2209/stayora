@@ -4,9 +4,14 @@ import api from '../../services/api';
 import { useState } from 'react';
 import toast from 'react-hot-toast';
 import ConfirmModal from '../../components/ConfirmModal';
+import InventoryForm from './InventoryForm';
 
 const InventoryList = () => {
   const queryClient = useQueryClient();
+  const [confirmModal, setConfirmModal] = useState({ isOpen: false, title: '', message: '', action: null });
+  const [isFormOpen, setIsFormOpen] = useState(false);
+  const [editingItemId, setEditingItemId] = useState(null);
+
   const { data: items, isLoading } = useQuery({
     queryKey: ['inventory'],
     queryFn: () => api.get('/inventory/items/').then(res => res.data)
@@ -16,8 +21,6 @@ const InventoryList = () => {
     mutationFn: (id) => api.delete(`/inventory/items/${id}/`),
     onSuccess: () => queryClient.invalidateQueries(['inventory'])
   });
-
-  const [confirmModal, setConfirmModal] = useState({ isOpen: false, title: '', message: '', action: null });
 
   const handleDeleteOne = (id) => {
     setConfirmModal({
@@ -33,16 +36,26 @@ const InventoryList = () => {
     });
   };
 
-  if (isLoading) return <div>Loading...</div>;
+  const handleCreate = () => {
+    setEditingItemId(null);
+    setIsFormOpen(true);
+  };
+
+  const handleEdit = (id) => {
+    setEditingItemId(id);
+    setIsFormOpen(true);
+  };
+
+  if (isLoading) return <div className="flex justify-center p-8"><span className="text-gray-500 font-medium">Loading inventory...</span></div>;
 
   return (
     <div>
       <div className="flex flex-col md:flex-row justify-between md:items-center mb-6 gap-4">
         <h2 className="text-2xl font-bold text-gray-800">Inventory Management</h2>
         <div className="flex flex-wrap gap-2">
-          <Link to="/inventory/dashboard" className="bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700 whitespace-nowrap">Dashboard</Link>
-          <Link to="/inventory/rules" className="bg-gray-600 text-white px-4 py-2 rounded-md hover:bg-gray-700 whitespace-nowrap">Consumption Rules</Link>
-          <Link to="/inventory/new" className="bg-indigo-600 text-white px-4 py-2 rounded-md hover:bg-indigo-700 whitespace-nowrap">Add Item</Link>
+          <Link to="/inventory/dashboard" className="bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700 whitespace-nowrap text-sm font-medium transition">Dashboard</Link>
+          <Link to="/inventory/rules" className="bg-gray-600 text-white px-4 py-2 rounded-md hover:bg-gray-700 whitespace-nowrap text-sm font-medium transition">Consumption Rules</Link>
+          <button onClick={handleCreate} className="bg-indigo-600 text-white px-4 py-2 rounded-md hover:bg-indigo-700 whitespace-nowrap text-sm font-medium transition">+ Add Item</button>
         </div>
       </div>
       <div className="bg-white shadow rounded-lg overflow-hidden">
@@ -58,15 +71,17 @@ const InventoryList = () => {
             </tr>
           </thead>
           <tbody className="bg-white divide-y divide-gray-200">
-            {items?.map(item => (
-              <tr key={item.id} className={item.current_stock < item.minimum_stock ? 'bg-red-50' : ''}>
+            {items?.length === 0 ? (
+              <tr><td colSpan={5} className="px-6 py-12 text-center text-sm text-gray-400">No inventory items found.</td></tr>
+            ) : items?.map(item => (
+              <tr key={item.id} className={item.current_stock < item.minimum_stock ? 'bg-red-50' : 'hover:bg-gray-50 transition'}>
                 <td className="px-6 py-4 whitespace-nowrap font-medium text-gray-900">{item.name}</td>
                 <td className="px-6 py-4 whitespace-nowrap text-gray-900 font-bold">{item.current_stock}</td>
                 <td className="px-6 py-4 whitespace-nowrap text-gray-500">{item.unit}</td>
                 <td className="px-6 py-4 whitespace-nowrap text-gray-500">{item.minimum_stock}</td>
-                <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                  <Link to={`/inventory/${item.id}/edit`} className="text-blue-600 hover:text-blue-900 mr-4">Edit</Link>
-                  <button onClick={() => handleDeleteOne(item.id)} className="text-red-600 hover:text-red-900">Delete</button>
+                <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium space-x-2">
+                  <button onClick={() => handleEdit(item.id)} className="px-3 py-1.5 bg-indigo-50 text-indigo-600 hover:bg-indigo-100 hover:text-indigo-900 rounded-md text-xs font-semibold transition-colors">Edit</button>
+                  <button onClick={() => handleDeleteOne(item.id)} className="px-3 py-1.5 bg-red-50 text-red-600 hover:bg-red-100 hover:text-red-900 rounded-md text-xs font-semibold transition-colors">Delete</button>
                 </td>
               </tr>
             ))}
@@ -84,6 +99,7 @@ const InventoryList = () => {
         }}
         onCancel={() => setConfirmModal({ ...confirmModal, isOpen: false })}
       />
+      <InventoryForm isOpen={isFormOpen} onClose={() => setIsFormOpen(false)} itemId={editingItemId} />
     </div>
   );
 };

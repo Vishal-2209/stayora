@@ -1,13 +1,11 @@
 import { useState, useEffect } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import api from '../../services/api';
+import Modal from '../../components/Modal';
 
-const StaffForm = () => {
-  const { id } = useParams();
-  const isEditMode = !!id;
-  const navigate = useNavigate();
+const StaffForm = ({ isOpen, onClose, staffId }) => {
+  const isEditMode = !!staffId;
   const queryClient = useQueryClient();
 
   const [formData, setFormData] = useState({
@@ -22,17 +20,18 @@ const StaffForm = () => {
 
   const { data: pgs } = useQuery({
     queryKey: ['pgs'],
-    queryFn: () => api.get('/pgs/').then(res => res.data)
+    queryFn: () => api.get('/pgs/').then(res => res.data),
+    enabled: isOpen
   });
 
   const { data: staffMember, isLoading: isStaffLoading } = useQuery({
-    queryKey: ['staff', id],
-    queryFn: () => api.get(`/staff/${id}/`).then(res => res.data),
-    enabled: isEditMode
+    queryKey: ['staff', staffId],
+    queryFn: () => api.get(`/staff/${staffId}/`).then(res => res.data),
+    enabled: isEditMode && isOpen
   });
 
   useEffect(() => {
-    if (staffMember && isEditMode) {
+    if (staffMember && isEditMode && isOpen) {
       setTimeout(() => {
         setFormData({
           username: staffMember.username || '',
@@ -41,26 +40,31 @@ const StaffForm = () => {
           last_name: staffMember.last_name || '',
           role: staffMember.role || 'MANAGER',
           pg: staffMember.pg || '',
-          password: '' // Keep empty for edit mode unless they want to change it
+          password: '' 
         });
       }, 0);
+    } else if (!isEditMode && isOpen) {
+        setFormData({
+            username: '', email: '', first_name: '', last_name: '', role: 'MANAGER', pg: '', password: ''
+        });
+        setUsernameEdited(false);
     }
-  }, [staffMember, isEditMode]);
+  }, [staffMember, isEditMode, isOpen]);
 
   const mutation = useMutation({
     mutationFn: (data) => {
       const payload = { ...data };
       if (isEditMode && !payload.password) {
-        delete payload.password; // Don't send empty password on edit
+        delete payload.password; 
       }
       return isEditMode 
-        ? api.put(`/staff/${id}/`, payload)
+        ? api.put(`/staff/${staffId}/`, payload)
         : api.post('/staff/', payload);
     },
     onSuccess: () => {
       queryClient.invalidateQueries(['staff']);
       toast.success(`Staff member ${isEditMode ? 'updated' : 'created'} successfully!`);
-      navigate('/staff');
+      onClose();
     },
     onError: (err) => {
       toast.error(err.response?.data?.detail || 'Failed to save staff member.');
@@ -71,7 +75,7 @@ const StaffForm = () => {
   const [suffix] = useState(() => Math.floor(10 + Math.random() * 90));
 
   useEffect(() => {
-    if (!isEditMode && !usernameEdited) {
+    if (!isEditMode && !usernameEdited && isOpen) {
       const generated = `${formData.first_name.toLowerCase()}${formData.last_name.toLowerCase()}`.replace(/\s+/g, '');
       if (generated.length > 0) {
         setTimeout(() => setFormData(prev => ({ ...prev, username: `${generated}${suffix}` })), 0);
@@ -79,7 +83,7 @@ const StaffForm = () => {
         setTimeout(() => setFormData(prev => ({ ...prev, username: '' })), 0);
       }
     }
-  }, [formData.first_name, formData.last_name, isEditMode, usernameEdited, suffix]);
+  }, [formData.first_name, formData.last_name, isEditMode, usernameEdited, suffix, isOpen]);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -100,24 +104,22 @@ const StaffForm = () => {
     mutation.mutate(formData);
   };
 
-  if (isEditMode && isStaffLoading) return <div className="p-8 text-center text-gray-500">Loading...</div>;
-
   return (
-    <div className="max-w-2xl mx-auto space-y-6 animate-fade-in-up">
-      <div>
-        <h2 className="text-2xl font-extrabold text-gray-900 tracking-tight">
-          {isEditMode ? 'Edit Staff Member' : 'Add New Staff Member'}
-        </h2>
-        <p className="text-gray-500 text-sm mt-1">
-          {isEditMode ? 'Update staff details or change their PG assignment.' : 'Create a new manager or chef and generate their login credentials.'}
-        </p>
-      </div>
-
-      <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
-        <form onSubmit={handleSubmit} className="p-6 md:p-8 space-y-6">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      title={isEditMode ? 'Edit Staff Member' : 'Add New Staff Member'}
+      subtitle={isEditMode ? 'Update staff details or change their PG assignment.' : 'Create a new manager or chef and generate their login credentials.'}
+    >
+      {isEditMode && isStaffLoading ? (
+        <div className="py-12 flex justify-center">
+            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600"></div>
+        </div>
+      ) : (
+        <form onSubmit={handleSubmit} className="space-y-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-1.5">First Name</label>
+              <label className="block text-sm font-semibold text-gray-700 mb-1">First Name</label>
               <input
                 type="text"
                 name="first_name"
@@ -128,7 +130,7 @@ const StaffForm = () => {
               />
             </div>
             <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-1.5">Last Name</label>
+              <label className="block text-sm font-semibold text-gray-700 mb-1">Last Name</label>
               <input
                 type="text"
                 name="last_name"
@@ -139,7 +141,7 @@ const StaffForm = () => {
               />
             </div>
             <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-1.5">Username *</label>
+              <label className="block text-sm font-semibold text-gray-700 mb-1">Username *</label>
               <input
                 type="text"
                 name="username"
@@ -151,7 +153,7 @@ const StaffForm = () => {
               />
             </div>
             <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-1.5">Email *</label>
+              <label className="block text-sm font-semibold text-gray-700 mb-1">Email *</label>
               <input
                 type="email"
                 name="email"
@@ -163,7 +165,7 @@ const StaffForm = () => {
               />
             </div>
             <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-1.5">Assign to PG</label>
+              <label className="block text-sm font-semibold text-gray-700 mb-1">Assign to PG</label>
               <select
                 name="pg"
                 value={formData.pg}
@@ -177,7 +179,7 @@ const StaffForm = () => {
               </select>
             </div>
             <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-1.5">Role *</label>
+              <label className="block text-sm font-semibold text-gray-700 mb-1">Role *</label>
               <select
                 name="role"
                 required
@@ -190,7 +192,7 @@ const StaffForm = () => {
               </select>
             </div>
             
-            <div className="md:col-span-2">
+            <div className="md:col-span-2 border-t border-gray-100 pt-5">
               <label className="block text-sm font-semibold text-gray-700 mb-1.5">
                 Password {isEditMode ? '(Leave blank to keep current)' : '*'}
               </label>
@@ -218,10 +220,10 @@ const StaffForm = () => {
             </div>
           </div>
 
-          <div className="pt-4 border-t border-gray-100 flex justify-end gap-3">
+          <div className="pt-5 border-t border-gray-100 flex justify-end gap-3">
             <button
               type="button"
-              onClick={() => navigate('/staff')}
+              onClick={onClose}
               className="px-5 py-2.5 text-sm font-semibold text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition"
             >
               Cancel
@@ -235,8 +237,8 @@ const StaffForm = () => {
             </button>
           </div>
         </form>
-      </div>
-    </div>
+      )}
+    </Modal>
   );
 };
 

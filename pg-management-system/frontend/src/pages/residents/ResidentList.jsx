@@ -4,12 +4,15 @@ import api from '../../services/api';
 import { useState } from 'react';
 import toast from 'react-hot-toast';
 import ConfirmModal from '../../components/ConfirmModal';
+import ResidentForm from './ResidentForm';
 
 const ResidentList = () => {
   const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
   const [selectedIds, setSelectedIds] = useState([]);
   const [confirmModal, setConfirmModal] = useState({ isOpen: false, title: '', message: '', action: null });
+  const [isFormOpen, setIsFormOpen] = useState(false);
+  const [editingResidentId, setEditingResidentId] = useState(null);
 
   const { data: residents, isLoading } = useQuery({
     queryKey: ['residents', search],
@@ -70,6 +73,16 @@ const ResidentList = () => {
     });
   };
 
+  const handleCreate = () => {
+    setEditingResidentId(null);
+    setIsFormOpen(true);
+  };
+
+  const handleEdit = (id) => {
+    setEditingResidentId(id);
+    setIsFormOpen(true);
+  };
+
   if (isLoading) return <div className="flex justify-center p-8"><span className="text-gray-500 font-medium">Loading residents...</span></div>;
 
   const isAllSelected = residents?.length > 0 && selectedIds.length === residents.length;
@@ -78,7 +91,7 @@ const ResidentList = () => {
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <h1 className="text-xl font-bold text-gray-900">Resident Management</h1>
-        <Link to="/residents/new" className="px-3 py-1.5 bg-gray-900 text-white text-sm font-medium rounded-md hover:bg-gray-800 transition">+ Add Resident</Link>
+        <button onClick={handleCreate} className="px-3 py-1.5 bg-gray-900 text-white text-sm font-medium rounded-md hover:bg-gray-800 transition">+ Add Resident</button>
       </div>
 
       <div className="card p-3 flex flex-col sm:flex-row items-start sm:items-center gap-3">
@@ -119,9 +132,9 @@ const ResidentList = () => {
                   <div className="text-xs text-gray-500">Room {r.room_details?.room_number || '-'}</div>
                 </td>
                 <td className="px-4 py-3"><span className={`px-2 py-0.5 text-xs font-medium rounded ${r.status === 'ACTIVE' ? 'bg-emerald-50 text-emerald-700' : 'bg-gray-100 text-gray-600'}`}>{r.status}</span></td>
-                <td className="px-4 py-3 text-right space-x-3">
-                  <Link to={`/residents/${r.id}/edit`} className="text-indigo-600 hover:text-indigo-800 text-sm font-medium">Edit</Link>
-                  <button onClick={() => handleDeleteOne(r.id)} className="text-red-500 hover:text-red-700 text-sm font-medium">Delete</button>
+                <td className="px-4 py-3 text-right space-x-2">
+                  <button onClick={() => handleEdit(r.id)} className="px-3 py-1.5 bg-indigo-50 text-indigo-600 hover:bg-indigo-100 hover:text-indigo-900 rounded-md text-xs font-semibold transition-colors">Edit</button>
+                  <button onClick={() => handleDeleteOne(r.id)} className="px-3 py-1.5 bg-red-50 text-red-600 hover:bg-red-100 hover:text-red-900 rounded-md text-xs font-semibold transition-colors">Delete</button>
                 </td>
               </tr>
             ))}
@@ -138,6 +151,7 @@ const ResidentList = () => {
         }}
         onCancel={() => setConfirmModal({ ...confirmModal, isOpen: false })}
       />
+      <ResidentForm isOpen={isFormOpen} onClose={() => setIsFormOpen(false)} residentId={editingResidentId} />
     </div>
   );
 };

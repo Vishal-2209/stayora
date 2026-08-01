@@ -1,10 +1,10 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useNavigate, useParams } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { useEffect, useState, useRef, useCallback } from 'react';
 import Webcam from 'react-webcam';
 import toast from 'react-hot-toast';
 import api from '../../services/api';
+import Modal from '../../components/Modal';
 
 // Utility to convert data URL to Blob
 function dataURLtoBlob(dataurl) {
@@ -16,10 +16,10 @@ function dataURLtoBlob(dataurl) {
     return new Blob([u8arr], {type:mime});
 }
 
-const ResidentForm = () => {
-  const { id } = useParams();
-  const isEdit = !!id;
-  const navigate = useNavigate();
+const inputClass = "w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-gray-50 focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 transition";
+
+const ResidentForm = ({ isOpen, onClose, residentId }) => {
+  const isEdit = !!residentId;
   const queryClient = useQueryClient();
   const { register, handleSubmit, reset } = useForm();
   const [selectedPg, setSelectedPg] = useState('');
@@ -37,44 +37,57 @@ const ResidentForm = () => {
 
   const { data: pgs } = useQuery({
     queryKey: ['pgs'],
-    queryFn: () => api.get('/pgs/').then(res => res.data)
+    queryFn: () => api.get('/pgs/').then(res => res.data),
+    enabled: isOpen
   });
 
   const { data: rooms } = useQuery({
     queryKey: ['rooms', selectedPg],
     queryFn: () => api.get(`/rooms/?pg=${selectedPg}`).then(res => res.data),
-    enabled: !!selectedPg
+    enabled: !!selectedPg && isOpen
   });
 
-  const { data: resident } = useQuery({
-    queryKey: ['resident', id],
-    queryFn: () => api.get(`/residents/${id}/`).then(res => res.data),
-    enabled: isEdit
+  const { data: resident, isLoading } = useQuery({
+    queryKey: ['resident', residentId],
+    queryFn: () => api.get(`/residents/${residentId}/`).then(res => res.data),
+    enabled: isEdit && isOpen
   });
 
   useEffect(() => {
-    if (resident) {
+    if (!isOpen) {
       reset({
-        name: resident.name,
-        phone: resident.phone,
-        email: resident.email,
-        date_of_birth: resident.date_of_birth,
-        blood_group: resident.blood_group,
-        emergency_contact_name: resident.emergency_contact_name,
-        emergency_contact_phone: resident.emergency_contact_phone,
-        permanent_address: resident.permanent_address,
-        id_proof_type: resident.id_proof_type,
-        id_proof_number: resident.id_proof_number,
-        status: resident.status,
-        room: resident.room
+        name: '', phone: '', email: '', date_of_birth: '', blood_group: '',
+        emergency_contact_name: '', emergency_contact_phone: '', permanent_address: '',
+        id_proof_type: '', id_proof_number: '', status: 'ACTIVE', room: ''
       });
-      if (resident.room_details?.pg?.id) {
-        setTimeout(() => setSelectedPg(resident.room_details.pg.id), 0);
-      } else if (resident.room_details?.pg) {
-        setTimeout(() => setSelectedPg(resident.room_details.pg), 0);
-      }
+      setSelectedPg('');
+      setImageSrc(null);
+      return;
     }
-  }, [resident, reset]);
+    if (isEdit && resident) {
+      setTimeout(() => {
+        reset({
+          name: resident.name,
+          phone: resident.phone,
+          email: resident.email,
+          date_of_birth: resident.date_of_birth,
+          blood_group: resident.blood_group,
+          emergency_contact_name: resident.emergency_contact_name,
+          emergency_contact_phone: resident.emergency_contact_phone,
+          permanent_address: resident.permanent_address,
+          id_proof_type: resident.id_proof_type,
+          id_proof_number: resident.id_proof_number,
+          status: resident.status,
+          room: resident.room
+        });
+        if (resident.room_details?.pg?.id) {
+          setSelectedPg(resident.room_details.pg.id);
+        } else if (resident.room_details?.pg) {
+          setSelectedPg(resident.room_details.pg);
+        }
+      }, 0);
+    }
+  }, [resident, reset, isOpen, isEdit]);
 
   const mutation = useMutation({
     mutationFn: async (data) => {
@@ -97,14 +110,14 @@ const ResidentForm = () => {
       };
 
       const res = isEdit 
-        ? await api.put(`/residents/${id}/`, formData, config) 
+        ? await api.put(`/residents/${residentId}/`, formData, config) 
         : await api.post('/residents/', formData, config);
       return res.data;
     },
     onSuccess: () => {
       toast.success(isEdit ? 'Resident updated successfully!' : 'Resident added successfully!');
       queryClient.invalidateQueries(['residents']);
-      navigate('/residents');
+      onClose();
     },
     onError: (err) => {
       console.error(err);
@@ -115,161 +128,136 @@ const ResidentForm = () => {
   const onSubmit = (data) => mutation.mutate(data);
 
   return (
-    <div className="max-w-4xl mx-auto bg-white subtle-shadow p-8 rounded-2xl mb-8 border border-gray-100">
-      <h2 className="text-3xl font-extrabold mb-8 text-gray-800 tracking-tight">{isEdit ? 'Edit Resident' : 'Add New Resident'}</h2>
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
-        
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          
-          {/* Live Capture */}
-          <div className="md:col-span-2"><h3 className="text-lg font-semibold border-b pb-2 text-indigo-600">Live Face Capture (Required for Attendance)</h3></div>
-          <div className="md:col-span-2 flex flex-col items-center bg-gray-50 p-4 rounded-lg border border-gray-200">
-            {!imageSrc ? (
-              <>
-                <Webcam
-                  audio={false}
-                  ref={webcamRef}
-                  screenshotFormat="image/jpeg"
-                  className="rounded-md shadow-sm mb-4"
-                  videoConstraints={{ facingMode: "user" }}
-                />
-                <button type="button" onClick={capture} className="bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700 shadow">
-                  Capture Face
-                </button>
-              </>
-            ) : (
-              <>
-                <img src={imageSrc} alt="Captured" className="rounded-md shadow-sm mb-4 max-h-64 object-cover" />
-                <button type="button" onClick={retake} className="bg-gray-600 text-white px-4 py-2 rounded-md hover:bg-gray-700 shadow">
-                  Retake Photo
-                </button>
-              </>
-            )}
-            {!imageSrc && !isEdit && <p className="text-sm text-red-500 mt-2">A face capture is required to enable automated attendance.</p>}
-          </div>
-
-          {/* Basic Info */}
-          <div className="md:col-span-2 mt-2"><h3 className="text-lg font-semibold border-b pb-2">Basic Details</h3></div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700">Full Name</label>
-            <input 
-              {...register('name')} 
-              required 
-              className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md" 
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700">Phone</label>
-            <input 
-              {...register('phone')} 
-              required 
-              className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md" 
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700">Email</label>
-            <input 
-              type="email"
-              {...register('email')} 
-              className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md" 
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700">Date of Birth</label>
-            <input 
-              type="date"
-              {...register('date_of_birth')} 
-              className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md" 
-            />
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700">Blood Group</label>
-            <input 
-              {...register('blood_group')} 
-              placeholder="e.g., O+, A-"
-              className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md" 
-            />
-          </div>
-
-          <div className="md:col-span-2">
-            <label className="block text-sm font-medium text-gray-700">Permanent Address</label>
-            <textarea 
-              {...register('permanent_address')} 
-              className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md" 
-              rows="3"
-            />
-          </div>
-
-          {/* Emergency Contact */}
-          <div className="md:col-span-2 mt-4"><h3 className="text-lg font-semibold border-b pb-2">Emergency Contact</h3></div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700">Contact Name</label>
-            <input 
-              {...register('emergency_contact_name')} 
-              className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md" 
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700">Contact Phone</label>
-            <input 
-              {...register('emergency_contact_phone')} 
-              className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md" 
-            />
-          </div>
-
-          {/* ID Proof */}
-          <div className="md:col-span-2 mt-4"><h3 className="text-lg font-semibold border-b pb-2">ID Proof</h3></div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700">ID Type</label>
-            <input 
-              {...register('id_proof_type')} 
-              placeholder="e.g., Aadhar, PAN, Passport"
-              className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md" 
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700">ID Number</label>
-            <input 
-              {...register('id_proof_number')} 
-              className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md" 
-            />
-          </div>
-
-          {/* Placement & Status */}
-          <div className="md:col-span-2 mt-4"><h3 className="text-lg font-semibold border-b pb-2">Placement</h3></div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700">PG</label>
-            <select value={selectedPg} onChange={(e) => setSelectedPg(e.target.value)} required className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md bg-white">
-              <option value="">Select PG</option>
-              {pgs?.map(pg => <option key={pg.id} value={pg.id}>{pg.name}</option>)}
-            </select>
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700">Room</label>
-            <select {...register('room')} required className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md bg-white" disabled={!selectedPg}>
-              <option value="">Select Room</option>
-              {rooms?.map(room => <option key={room.id} value={room.id}>{room.room_number} (Cap: {room.capacity})</option>)}
-            </select>
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700">Status</label>
-            <select {...register('status')} required className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md bg-white">
-              <option value="ACTIVE">Active</option>
-              <option value="LEFT">Left</option>
-            </select>
-          </div>
-
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      title={isEdit ? 'Edit Resident' : 'Add New Resident'}
+      subtitle={isEdit ? 'Modify resident details' : 'Register a new resident with face capture'}
+    >
+      {isEdit && isLoading ? (
+        <div className="flex justify-center items-center py-12">
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600"></div>
         </div>
+      ) : (
+        <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            
+            {/* Live Capture */}
+            <div className="md:col-span-2">
+              <p className="text-xs font-semibold text-gray-700 uppercase tracking-wide mb-3">Live Face Capture (Required for Attendance)</p>
+              <div className="flex flex-col items-center bg-gray-50 p-4 rounded-lg border border-gray-200">
+                {!imageSrc ? (
+                  <>
+                    <Webcam
+                      audio={false}
+                      ref={webcamRef}
+                      screenshotFormat="image/jpeg"
+                      className="rounded-md shadow-sm mb-4"
+                      videoConstraints={{ facingMode: "user" }}
+                    />
+                    <button type="button" onClick={capture} className="bg-indigo-600 text-white px-4 py-2 text-sm font-semibold rounded-md hover:bg-indigo-700 shadow-sm transition">
+                      Capture Face
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <img src={imageSrc} alt="Captured" className="rounded-md shadow-sm mb-4 max-h-64 object-cover" />
+                    <button type="button" onClick={retake} className="bg-gray-600 text-white px-4 py-2 text-sm font-semibold rounded-md hover:bg-gray-700 shadow-sm transition">
+                      Retake Photo
+                    </button>
+                  </>
+                )}
+                {!imageSrc && !isEdit && <p className="text-sm text-red-500 mt-2 font-medium">A face capture is required to enable automated attendance.</p>}
+              </div>
+            </div>
 
-        <div className="flex justify-end space-x-4 pt-6 border-t mt-6">
-          <button type="button" onClick={() => navigate('/residents')} className="px-4 py-2 border rounded-md hover:bg-gray-50" disabled={mutation.isPending}>Cancel</button>
-          <button type="submit" disabled={mutation.isPending} className="px-4 py-2 bg-indigo-600 text-white rounded-md hover:bg-indigo-700 disabled:bg-indigo-400">
-            {mutation.isPending ? 'Processing...' : 'Save'}
-          </button>
-        </div>
-      </form>
-    </div>
+            {/* Basic Info */}
+            <div className="md:col-span-2 mt-2"><p className="text-xs font-semibold text-gray-700 uppercase tracking-wide mb-3">Basic Details</p></div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Full Name</label>
+              <input {...register('name')} required className={inputClass} placeholder="John Doe" />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Phone</label>
+              <input {...register('phone')} required className={inputClass} placeholder="+91 9876543210" />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
+              <input type="email" {...register('email')} className={inputClass} placeholder="john@example.com" />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Date of Birth</label>
+              <input type="date" {...register('date_of_birth')} className={inputClass} />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Blood Group</label>
+              <input {...register('blood_group')} placeholder="e.g., O+, A-" className={inputClass} />
+            </div>
+
+            <div className="md:col-span-2">
+              <label className="block text-sm font-medium text-gray-700 mb-1">Permanent Address</label>
+              <textarea {...register('permanent_address')} className={inputClass} rows="2" placeholder="Full permanent address" />
+            </div>
+
+            {/* Emergency Contact */}
+            <div className="md:col-span-2 mt-4"><p className="text-xs font-semibold text-gray-700 uppercase tracking-wide mb-3">Emergency Contact</p></div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Contact Name</label>
+              <input {...register('emergency_contact_name')} className={inputClass} placeholder="Jane Doe" />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Contact Phone</label>
+              <input {...register('emergency_contact_phone')} className={inputClass} placeholder="+91 1234567890" />
+            </div>
+
+            {/* ID Proof */}
+            <div className="md:col-span-2 mt-4"><p className="text-xs font-semibold text-gray-700 uppercase tracking-wide mb-3">ID Proof</p></div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">ID Type</label>
+              <input {...register('id_proof_type')} placeholder="e.g., Aadhar, PAN, Passport" className={inputClass} />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">ID Number</label>
+              <input {...register('id_proof_number')} className={inputClass} placeholder="ID Number" />
+            </div>
+
+            {/* Placement & Status */}
+            <div className="md:col-span-2 mt-4"><p className="text-xs font-semibold text-gray-700 uppercase tracking-wide mb-3">Placement</p></div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">PG</label>
+              <select value={selectedPg} onChange={(e) => setSelectedPg(e.target.value)} required className={inputClass}>
+                <option value="">Select PG</option>
+                {pgs?.map(pg => <option key={pg.id} value={pg.id}>{pg.name}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Room</label>
+              <select {...register('room')} required className={inputClass} disabled={!selectedPg}>
+                <option value="">Select Room</option>
+                {rooms?.map(room => <option key={room.id} value={room.id}>{room.room_number} (Cap: {room.capacity})</option>)}
+              </select>
+            </div>
+            <div className="md:col-span-2">
+              <label className="block text-sm font-medium text-gray-700 mb-1">Status</label>
+              <select {...register('status')} required className={inputClass}>
+                <option value="ACTIVE">Active</option>
+                <option value="LEFT">Left</option>
+              </select>
+            </div>
+
+          </div>
+
+          <div className="flex justify-end gap-3 pt-5 border-t border-gray-100">
+            <button type="button" onClick={onClose} className="px-5 py-2.5 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition" disabled={mutation.isPending}>Cancel</button>
+            <button type="submit" disabled={mutation.isPending} className="px-5 py-2.5 bg-indigo-600 text-white rounded-lg text-sm font-semibold shadow-sm hover:bg-indigo-700 disabled:opacity-50 transition">
+              {mutation.isPending ? 'Processing...' : isEdit ? 'Update Resident' : 'Save Resident'}
+            </button>
+          </div>
+        </form>
+      )}
+    </Modal>
   );
 };
+
 export default ResidentForm;

@@ -1,14 +1,16 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import ConfirmModal from '../../components/ConfirmModal';
 import api from '../../services/api';
+import StaffForm from './StaffForm';
 
 const StaffList = () => {
   const queryClient = useQueryClient();
   const [selectedStaffIds, setSelectedStaffIds] = useState([]);
   const [confirmModal, setConfirmModal] = useState({ isOpen: false, title: '', message: '', action: null });
+  const [isFormOpen, setIsFormOpen] = useState(false);
+  const [editingStaffId, setEditingStaffId] = useState(null);
 
   const { data: staff, isLoading } = useQuery({
     queryKey: ['staff'],
@@ -81,18 +83,28 @@ const StaffList = () => {
     );
   };
 
+  const handleEdit = (id) => {
+    setEditingStaffId(id);
+    setIsFormOpen(true);
+  };
+
+  const handleCreate = () => {
+    setEditingStaffId(null);
+    setIsFormOpen(true);
+  };
+
   if (isLoading) return <div className="p-8 text-center text-gray-500">Loading staff...</div>;
 
   return (
     <div className="space-y-4">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
         <h1 className="text-xl font-bold text-gray-900">Staff Management</h1>
-        <Link
-          to="/staff/new"
+        <button
+          onClick={handleCreate}
           className="bg-indigo-600 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-indigo-700 transition shadow-sm"
         >
           + Add Staff
-        </Link>
+        </button>
       </div>
 
       {selectedStaffIds.length > 0 && (
@@ -169,9 +181,9 @@ const StaffList = () => {
                     <td className="px-6 py-4 whitespace-nowrap text-gray-600 font-medium">
                       {getPgName(member.pg)}
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                      <Link to={`/staff/${member.id}/edit`} className="text-indigo-600 hover:text-indigo-900 mr-4">Edit</Link>
-                      <button onClick={() => handleDelete(member.id)} className="text-red-600 hover:text-red-900">Delete</button>
+                    <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium space-x-2">
+                      <button onClick={() => handleEdit(member.id)} className="px-3 py-1.5 bg-indigo-50 text-indigo-600 hover:bg-indigo-100 hover:text-indigo-900 rounded-md transition-colors">Edit</button>
+                      <button onClick={() => handleDelete(member.id)} className="px-3 py-1.5 bg-red-50 text-red-600 hover:bg-red-100 hover:text-red-900 rounded-md transition-colors">Delete</button>
                     </td>
                   </tr>
                 ))
@@ -190,6 +202,12 @@ const StaffList = () => {
           setConfirmModal({ ...confirmModal, isOpen: false });
         }}
         onCancel={() => setConfirmModal({ ...confirmModal, isOpen: false })}
+      />
+
+      <StaffForm
+        isOpen={isFormOpen}
+        onClose={() => setIsFormOpen(false)}
+        staffId={editingStaffId}
       />
     </div>
   );

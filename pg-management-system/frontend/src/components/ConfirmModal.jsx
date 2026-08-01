@@ -1,7 +1,9 @@
+import { createPortal } from 'react-dom';
+
 const ConfirmModal = ({ isOpen, title, message, onConfirm, onCancel, confirmText = 'Confirm', cancelText = 'Cancel', isDestructive = true }) => {
   if (!isOpen) return null;
 
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/40 animate-fade-up">
       <div className="bg-white rounded-lg shadow-xl w-full max-w-md border border-gray-200">
         <div className="p-5">
@@ -22,7 +24,8 @@ const ConfirmModal = ({ isOpen, title, message, onConfirm, onCancel, confirmText
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
 
