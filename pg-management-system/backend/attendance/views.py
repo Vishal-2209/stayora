@@ -23,7 +23,7 @@ class AttendanceViewSet(viewsets.ReadOnlyModelViewSet):
     def get_queryset(self):
         queryset = Attendance.objects.select_related('resident', 'resident__room', 'resident__room__pg').order_by('-timestamp')
         if self.request.user.role == 'OWNER':
-            return queryset
+            return queryset.filter(resident__room__pg__owner=self.request.user)
         return queryset.filter(resident__room__pg_id=self.request.user.pg_id)
 
 def cosine_similarity(vec1, vec2):
@@ -37,6 +37,10 @@ def recognize_face(request):
     pg_id = request.data.get('pg_id')
     if request.user.role != 'OWNER':
         pg_id = request.user.pg_id
+    elif pg_id:
+        from pgs.models import PG
+        if not PG.objects.filter(id=pg_id, owner=request.user).exists():
+            return Response({"error": "PG not found or access denied"}, status=status.HTTP_403_FORBIDDEN)
     image_file = request.FILES.get('image')
     
     if not pg_id or not image_file:
@@ -86,6 +90,10 @@ def mark_attendance(request):
     pg_id = request.data.get('pg_id')
     if request.user.role != 'OWNER':
         pg_id = request.user.pg_id
+    elif pg_id:
+        from pgs.models import PG
+        if not PG.objects.filter(id=pg_id, owner=request.user).exists():
+            return Response({"error": "PG not found or access denied"}, status=status.HTTP_403_FORBIDDEN)
     image_file = request.FILES.get('image')
     scan_type = request.data.get('scan_type', 'ENTRY')
     meal_type = request.data.get('meal_type', None)
@@ -139,6 +147,10 @@ def face_recognition_scan(request):
     pg_id = request.data.get('pg_id')
     if request.user.role != 'OWNER':
         pg_id = request.user.pg_id
+    elif pg_id:
+        from pgs.models import PG
+        if not PG.objects.filter(id=pg_id, owner=request.user).exists():
+            return Response({"error": "PG not found or access denied"}, status=status.HTTP_403_FORBIDDEN)
     image_file = request.FILES.get('image')
     
     if not pg_id or not image_file:

@@ -3,6 +3,7 @@ import { Toaster } from 'react-hot-toast';
 import AuthLayout from './layouts/AuthLayout';
 import DashboardLayout from './layouts/DashboardLayout';
 import LoginPage from './pages/LoginPage';
+import SignupPage from './pages/SignupPage';
 import DashboardPage from './pages/DashboardPage';
 import PGList from './pages/pgs/PGList';
 import PGForm from './pages/pgs/PGForm';
@@ -48,6 +49,7 @@ function App() {
       <Routes>
         <Route element={<AuthLayout />}>
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/signup" element={<SignupPage />} />
         </Route>
 
         <Route element={<ProtectedRoute />}>

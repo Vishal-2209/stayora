@@ -16,9 +16,10 @@ class ResidentViewSet(viewsets.ModelViewSet):
     filterset_fields = ['status', 'room', 'room__pg']
 
     def get_queryset(self):
+        queryset = Resident.objects.select_related('room', 'room__pg').prefetch_related('images')
         if self.request.user.role == 'OWNER':
-            return Resident.objects.all()
-        return Resident.objects.filter(room__pg_id=self.request.user.pg_id)
+            return queryset.filter(room__pg__owner=self.request.user)
+        return queryset.filter(room__pg_id=self.request.user.pg_id)
 
     def create(self, request, *args, **kwargs):
         from django.db import transaction

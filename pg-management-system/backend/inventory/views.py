@@ -13,7 +13,7 @@ class InventoryItemViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         queryset = InventoryItem.objects.select_related('pg').all().order_by('name')
         if self.request.user.role == 'OWNER':
-            return queryset
+            return queryset.filter(pg__owner=self.request.user)
         return queryset.filter(pg_id=self.request.user.pg_id)
 
 class ConsumptionRuleViewSet(viewsets.ModelViewSet):
@@ -24,7 +24,7 @@ class ConsumptionRuleViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         queryset = ConsumptionRule.objects.all().select_related('meal', 'inventory_item')
         if self.request.user.role == 'OWNER':
-            return queryset
+            return queryset.filter(inventory_item__pg__owner=self.request.user)
         return queryset.filter(inventory_item__pg_id=self.request.user.pg_id)
 
 from rest_framework.decorators import api_view, permission_classes
@@ -40,17 +40,15 @@ def food_requirements(request):
     pg_id = request.query_params.get('pg_id')
     if request.user.role != 'OWNER':
         pg_id = request.user.pg_id
-    meal_id = request.query_params.get('meal_id')
-    
-    if not meal_id:
+    elif pg_id:
         from pgs.models import PG
-        from residents.models import Resident
-        from .services import InventoryCalculationService
-
-        if not pg_id:
-            from pgs.models import PG
-            first_pg = PG.objects.first()
-            pg_id = first_pg.id if first_pg else None
+        if not PG.objects.filter(id=pg_id, owner=request.user).exists():
+            return Response({"error": "PG not found or access denied"}, status=403)
+    
+    if not pg_id:
+        from pgs.models import PG
+        first_pg = PG.objects.filter(owner=request.user).first() if request.user.role == 'OWNER' else None
+        pg_id = first_pg.id if first_pg else None
 
         if not pg_id:
             return Response({})
@@ -136,7 +134,7 @@ class GroceryItemViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         queryset = GroceryItem.objects.all().order_by('name')
         if self.request.user.role == 'OWNER':
-            return queryset
+            return queryset.filter(pg__owner=self.request.user)
         return queryset.filter(pg_id=self.request.user.pg_id)
 
     def perform_create(self, serializer):
@@ -154,10 +152,14 @@ def inventory_dashboard(request):
     pg_id = request.query_params.get('pg_id')
     if request.user.role != 'OWNER':
         pg_id = request.user.pg_id
+    elif pg_id:
+        from pgs.models import PG
+        if not PG.objects.filter(id=pg_id, owner=request.user).exists():
+            return Response({"error": "PG not found or access denied"}, status=403)
 
     if not pg_id:
         from pgs.models import PG
-        first_pg = PG.objects.first()
+        first_pg = PG.objects.filter(owner=request.user).first() if request.user.role == 'OWNER' else None
         pg_id = first_pg.id if first_pg else None
 
     if not pg_id:
@@ -213,10 +215,14 @@ def get_purchase_suggestions(request):
     pg_id = request.query_params.get('pg_id')
     if request.user.role != 'OWNER':
         pg_id = request.user.pg_id
+    elif pg_id:
+        from pgs.models import PG
+        if not PG.objects.filter(id=pg_id, owner=request.user).exists():
+            return Response({"error": "PG not found or access denied"}, status=403)
 
     if not pg_id:
         from pgs.models import PG
-        first_pg = PG.objects.first()
+        first_pg = PG.objects.filter(owner=request.user).first() if request.user.role == 'OWNER' else None
         pg_id = first_pg.id if first_pg else None
 
     if not pg_id:
@@ -270,6 +276,10 @@ def add_stock(request):
     pg_id = request.data.get('pg_id')
     if request.user.role != 'OWNER':
         pg_id = request.user.pg_id
+    else:
+        from pgs.models import PG
+        if pg_id and not PG.objects.filter(id=pg_id, owner=request.user).exists():
+            return Response({"error": "PG not found or access denied"}, status=403)
         
     items = request.data.get('items', [])
     if not pg_id or not items:

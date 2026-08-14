@@ -11,8 +11,14 @@ class PGViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         if self.request.user.role == 'OWNER':
-            return PG.objects.prefetch_related('rooms').all()
+            return PG.objects.prefetch_related('rooms').filter(owner=self.request.user)
         return PG.objects.prefetch_related('rooms').filter(id=self.request.user.pg_id)
+
+    def perform_create(self, serializer):
+        if self.request.user.role == 'OWNER':
+            serializer.save(owner=self.request.user)
+        else:
+            serializer.save()
 
 class RoomViewSet(viewsets.ModelViewSet):
     queryset = Room.objects.all()
@@ -21,7 +27,7 @@ class RoomViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         if self.request.user.role == 'OWNER':
-            queryset = Room.objects.select_related('pg').all()
+            queryset = Room.objects.select_related('pg').filter(pg__owner=self.request.user)
         else:
             queryset = Room.objects.select_related('pg').filter(pg_id=self.request.user.pg_id)
             

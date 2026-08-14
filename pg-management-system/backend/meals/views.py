@@ -19,7 +19,7 @@ class MealViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         queryset = Meal.objects.select_related('pg').all().order_by('time_slot')
         if self.request.user.role == 'OWNER':
-            return queryset
+            return queryset.filter(pg__owner=self.request.user)
         return queryset.filter(pg_id=self.request.user.pg_id)
 
 
@@ -37,7 +37,7 @@ class MenuViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         queryset = Menu.objects.prefetch_related('items').order_by('day_of_week', 'meal_type')
         if self.request.user.role == 'OWNER':
-            return queryset
+            return queryset.filter(pg__owner=self.request.user)
         return queryset.filter(pg_id=self.request.user.pg_id)
 
     def perform_create(self, serializer):
@@ -62,7 +62,7 @@ class MealAttendanceViewSet(viewsets.ModelViewSet):
         user = self.request.user
         queryset = MealAttendance.objects.select_related('resident', 'resident__room', 'resident__room__pg').all().order_by('-timestamp')
         if user.role == 'OWNER':
-            return queryset
+            return queryset.filter(resident__room__pg__owner=user)
         return queryset.filter(resident__room__pg_id=user.pg_id)
 
     @action(detail=False, methods=['get'], url_path='daily')

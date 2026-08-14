@@ -84,6 +84,16 @@ const LoginPage = () => {
           {loading ? 'Signing in...' : 'Sign in'}
         </button>
       </form>
+
+      <div className="mt-6 text-center text-sm text-gray-500">
+        Are you a PG Owner?{' '}
+        <button
+          onClick={() => navigate('/signup')}
+          className="font-medium text-gray-900 hover:underline focus:outline-none"
+        >
+          Sign up here
+        </button>
+      </div>
     </div>
   );
 };

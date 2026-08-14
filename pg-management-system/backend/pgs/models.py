@@ -1,6 +1,8 @@
 from django.db import models
+from django.conf import settings
 
 class PG(models.Model):
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='owned_pgs', null=True, blank=True)
     class GenderType(models.TextChoices):
         MALE = 'MALE', 'Male'
         FEMALE = 'FEMALE', 'Female'

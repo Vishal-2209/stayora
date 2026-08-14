@@ -17,16 +17,18 @@ class SubscriptionViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         user = self.request.user
-        queryset = Subscription.objects.all()
+        queryset = Subscription.objects.select_related('pg').all()
         if user.role == 'OWNER':
-            return queryset
+            return queryset.filter(pg__owner=user)
         return queryset.filter(pg_id=user.pg_id)
 
     @action(detail=False, methods=['get'], url_path='history')
     def history(self, request):
         user = request.user
-        queryset = SubscriptionHistory.objects.all().order_by('-timestamp')
-        if user.role != 'OWNER':
+        queryset = SubscriptionHistory.objects.select_related('pg').all().order_by('-timestamp')
+        if user.role == 'OWNER':
+            queryset = queryset.filter(pg__owner=user)
+        else:
             queryset = queryset.filter(pg_id=user.pg_id)
         serializer = SubscriptionHistorySerializer(queryset, many=True)
         return Response(serializer.data)
