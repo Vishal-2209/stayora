@@ -39,14 +39,21 @@ python manage.py migrate --noinput && python manage.py collectstatic --noinput &
 | `DJANGO_ALLOWED_HOSTS` | `backend.stayora.va7.dev,<your-service>.onrender.com` | Add Render's own `*.onrender.com` host too, else the default URL 400s. |
 | `CORS_ALLOWED_ORIGINS` | `https://app.stayora.va7.dev,https://stayora.va7.dev` | App is the one that actually calls the API; landing is included only so it's ready if you ever add API calls there. |
 | `CSRF_TRUSTED_ORIGINS` | `https://backend.stayora.va7.dev` | Needed for Django admin + any form POST over HTTPS. |
-| `DATABASE_URL` | *(auto-injected by Render)* | Appears once you attach a Render Postgres instance. |
-| `REDIS_URL` | *(optional — Render Redis)* | Leave blank → Django falls back to LocMem cache (fine for a single instance). |
+| `DATABASE_URL` | *(paste from `backend/.env`)* | **Your DB is already on Supabase** — `aws-1-ap-south-1.pooler.supabase.com:6543`. Do **not** create a Render Postgres. |
+| `REDIS_URL` | *(optional — Upstash / Render Redis)* | Leave blank → Django falls back to LocMem cache (fine for a single instance). |
 | `DJANGO_LOG_LEVEL` | `INFO` | Optional. |
+| `MEDIA_ROOT` | `/opt/render/project/src/pg-management-system/backend/media` | **Only if** you attach a Render Persistent Disk mounted at that path. Otherwise leave unset (defaults to a local folder) and accept that face photos reset on redeploy. |
 
-### Database
-1. Render → **New → PostgreSQL** (Free tier works to start).
-2. In your web service → **Environment** → attach the DB. Render injects `DATABASE_URL` automatically.
-3. Redeploy. Migrations run via the start command.
+> `FRONTEND_URL` exists in your local `.env` but is **not read anywhere in the code** — no need to set it on Render.
+
+### Database — it's Supabase, keep it
+Your `DATABASE_URL` points at **Supabase** (AWS `ap-south-1`, port `6543` = the IPv4 **transaction pooler** — which is exactly the right endpoint for an external host like Render).
+
+1. Do **not** create a Render PostgreSQL instance.
+2. Copy `DATABASE_URL` out of your local `backend/.env` and paste it into Render's `DATABASE_URL` env var. It's gitignored, so Render cannot see it — you must paste it manually.
+3. Redeploy. `migrate` runs against the **same** Supabase DB, so if it's already migrated this is a no-op.
+
+> **Port 6543 vs 5432:** keep `6543`. The `5432` direct connection is IPv6-only and Render dynos frequently can't reach it — connection timeouts are the classic symptom.
 
 ### Optional — create the admin user
 Set these, then run the service once (or run `create_superuser.py` from Render Shell):
@@ -116,6 +123,8 @@ Three CNAME records in your `va7.dev` zone — one per subdomain.
 
 - **CORS before the custom domain:** until `app.stayora.va7.dev` is live, also add your Vercel URL (e.g. `https://<project>.vercel.app`) to `CORS_ALLOWED_ORIGINS` and redeploy, otherwise the browser blocks API calls.
 - **Render free tier sleeps** — first request after idle takes ~30s to wake.
-- **Media uploads are on ephemeral disk.** `MEDIA_ROOT` is a local folder, so resident **face photos** and any uploads are **wiped on every Render redeploy**. For production you'll want S3/Cloudinary (or a persistent disk). Not wired up yet.
+- **Media is NOT on Supabase — it's local disk.** `residents/models.py` uses `ImageField(upload_to='resident_faces/')` with Django's default `FileSystemStorage`, and `MEDIA_ROOT` defaults to `BASE_DIR / 'media'`. There's no Supabase Storage SDK in `requirements.txt`. So on Render (ephemeral disk) **every resident face photo is wiped on every redeploy.** Two fixes — pick one:
+  1. **Render Persistent Disk** — no code change. Mount it (e.g. at `/opt/render/project/src/pg-management-system/backend/media`) and set `MEDIA_ROOT` to that path. Cheapest.
+  2. **Supabase Storage** — you're already on Supabase, so add a storage bucket + a small custom storage backend. Survives any host, and keeps media next to the DB.
 - **Face-recognition models** (`insightface` buffalo_l) download on first use — they are not in the repo. First face scan on a fresh instance will be slow.
 - **Never commit `.env`** — Render/Vercel dashboards are the source of truth for secrets.
