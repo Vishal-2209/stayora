@@ -30,7 +30,7 @@ const PGRooms = () => {
 
   return (
     <div>
-      <h2 className="text-2xl font-bold mb-6 text-gray-800">Manage Rooms for PG {pgId}</h2>
+      <h2 className="text-2xl font-bold mb-6 text-gray-800">Manage Rooms for Property {pgId}</h2>
       
       <form onSubmit={handleSubmit(addMutation.mutate)} className="bg-white p-4 shadow rounded-lg mb-8 flex flex-col md:flex-row gap-4 md:items-end">
         <div className="flex-1">
@@ -45,7 +45,7 @@ const PGRooms = () => {
           <label className="block text-sm font-medium text-gray-700">Capacity</label>
           <input type="number" {...register('capacity')} required className="mt-1 block w-full border border-gray-300 rounded-md px-3 py-2" />
         </div>
-        <button type="submit" className="bg-indigo-600 text-white px-4 py-2 rounded-md hover:bg-indigo-700">Add Room</button>
+        <button type="submit" className="bg-brand-600 text-white px-4 py-2 rounded-md hover:bg-brand-700">Add Room</button>
       </form>
 
       <div className="bg-white shadow rounded-lg overflow-hidden">
@@ -53,10 +53,10 @@ const PGRooms = () => {
           <table className="min-w-full divide-y divide-gray-200">
           <thead className="bg-gray-50">
             <tr>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Room</th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Floor</th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Capacity</th>
-              <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase">Action</th>
+              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500">Room</th>
+              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500">Floor</th>
+              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500">Capacity</th>
+              <th className="px-6 py-3 text-right text-xs font-medium text-gray-500">Action</th>
             </tr>
           </thead>
           <tbody className="bg-white divide-y divide-gray-200">

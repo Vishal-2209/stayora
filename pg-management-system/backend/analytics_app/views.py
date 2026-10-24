@@ -1,12 +1,149 @@
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 from django.utils import timezone
+from functools import wraps
 from .models import MealAnalyticsLog
-from core.permissions import IsOwnerOrChef, IsOwner
+from core.permissions import IsStaffOrChef, IsOwnerOrChef, IsOwner
+from core.plan import can_use
+from core.exceptions import PaymentRequired
 import math
+
+
+@api_view(['GET'])
+@permission_classes([IsStaffOrChef])
+def dashboard_summary(request):
+    """The numbers the dashboard home runs on.
+
+    Deliberately **not** behind a plan gate. Every other view in this module
+    is paid, which left a Basic or Standard account opening the app to an
+    empty page and one large padlock. Counts of one's own residents, rooms
+    and attendance are the product working, not a premium extra, so they are
+    free; the paid surface is the reports, exports and forecasts built on top.
+    """
+    from pgs.models import PG, Room
+    from residents.models import Resident
+    from attendance.models import Attendance
+    from django.db.models import Count, Sum, Subquery, OuterRef
+
+    user = request.user
+    pgs = (
+        PG.objects.filter(owner=user)
+        if user.role == 'OWNER'
+        else PG.objects.filter(id=user.pg_id)
+    )
+    pg_ids = list(pgs.values_list('id', flat=True))
+
+    residents = Resident.objects.filter(status='ACTIVE', room__pg_id__in=pg_ids)
+    rooms = Room.objects.filter(pg_id__in=pg_ids)
+
+    beds = rooms.aggregate(v=Sum('capacity'))['v'] or 0
+    occupied = residents.count()
+    occupancy = round((occupied / beds) * 100, 1) if beds else 0.0
+
+    # "In the building now" = the resident's most recent scan *today* was an
+    # ENTRY. Subquery keeps it to two queries instead of one per resident.
+    today = timezone.now().date()
+    scans_today = Attendance.objects.filter(timestamp__date=today)
+    last_scan_today = (
+        scans_today
+        .filter(resident_id=OuterRef('pk'))
+        .order_by('-timestamp')
+        .values('scan_type')[:1]
+    )
+    present_now = residents.annotate(
+        scan_today=Subquery(last_scan_today)
+    ).filter(scan_today='ENTRY').count()
+
+    scoped_scans = scans_today.filter(resident__room__pg_id__in=pg_ids)
+    entries_today = scoped_scans.filter(scan_type='ENTRY').count()
+    exits_today = scoped_scans.filter(scan_type='EXIT').count()
+
+    # Who hasn't been seen today. The home screen is opened to find out what
+    # needs a human, so it needs the exception, not just the total: a hostel
+    # owner's first question at 9am is who is missing, not how many exist.
+    scanned_today = set(scans_today.values_list('resident_id', flat=True))
+    absent_today = residents.exclude(pk__in=scanned_today).count()
+
+    recent_qs = (
+        Attendance.objects
+        .filter(resident__room__pg_id__in=pg_ids)
+        .select_related('resident', 'resident__room')
+        .order_by('-timestamp')[:8]
+    )
+    recent = [
+        {
+            'id': a.id,
+            'name': a.resident.name,
+            'room': a.resident.room.room_number if a.resident.room else None,
+            'type': a.scan_type,
+            'time': timezone.localtime(a.timestamp).strftime('%H:%M'),
+        }
+        for a in recent_qs
+    ]
+
+    # Per-property rollup so the dashboard can list buildings with their own
+    # bed count instead of one account-wide figure the owner can't act on.
+    per_property = {
+        r['room__pg_id']: r['n']
+        for r in residents.values('room__pg_id').annotate(n=Count('id'))
+    }
+    beds_by_property = {
+        r['pg_id']: r['v']
+        for r in rooms.values('pg_id').annotate(v=Sum('capacity'))
+    }
+    property_stats = [
+        {
+            'id': p.id,
+            'name': p.name,
+            'residents': per_property.get(p.id, 0),
+            'beds': beds_by_property.get(p.id, 0),
+            'occupancy': (
+                round((per_property.get(p.id, 0) / beds_by_property[p.id]) * 100, 1)
+                if beds_by_property.get(p.id) else 0
+            ),
+        }
+        for p in pgs
+    ]
+
+    return Response({
+        'properties': len(pg_ids),
+        'rooms': rooms.count(),
+        'beds': beds,
+        'residents': occupied,
+        'beds_free': max(0, beds - occupied),
+        'occupancy_rate': occupancy,
+        'present_now': present_now,
+        'entries_today': entries_today,
+        'exits_today': exits_today,
+        'absent_today': absent_today,
+        'recent': recent,
+        'property_stats': property_stats,
+    })
+
+
+def premium_plan_required(view_func):
+    """Reject analytics calls from accounts that haven't paid for Premium.
+
+    Resolves the property the same way the view below does: a manager or chef
+    is always pinned to their own, an owner may pass ``?pg_id=`` or ask for
+    everything they own , then checks it against the subscription. Doing this
+    in a decorator keeps the eight report views from each re-deriving it.
+    """
+
+    @wraps(view_func)
+    def _wrapped(request, *args, **kwargs):
+        pg_id = request.query_params.get('pg_id')
+        if request.user.role != 'OWNER':
+            pg_id = request.user.pg_id
+        if not can_use(request.user, 'PREMIUM', pg_id):
+            raise PaymentRequired()
+        return view_func(request, *args, **kwargs)
+
+    return _wrapped
 
 @api_view(['GET'])
 @permission_classes([IsOwnerOrChef])
+@premium_plan_required
 def meal_prediction(request):
     pg_id = request.query_params.get('pg_id')
     if request.user.role != 'OWNER':
@@ -35,6 +172,7 @@ def meal_prediction(request):
 
 @api_view(['GET'])
 @permission_classes([IsOwner])
+@premium_plan_required
 def dashboard_stats(request):
     pg_id = request.query_params.get('pg_id')
     if request.user.role != 'OWNER':
@@ -110,6 +248,7 @@ from billing.models import Subscription, SubscriptionHistory
 
 @api_view(['GET'])
 @permission_classes([IsOwner])
+@premium_plan_required
 def attendance_report(request):
     pg_id = request.query_params.get('pg_id')
     if request.user.role != 'OWNER':
@@ -134,6 +273,7 @@ def attendance_report(request):
 
 @api_view(['GET'])
 @permission_classes([IsOwner])
+@premium_plan_required
 def meal_report(request):
     pg_id = request.query_params.get('pg_id')
     if request.user.role != 'OWNER':
@@ -158,6 +298,7 @@ def meal_report(request):
 
 @api_view(['GET'])
 @permission_classes([IsOwner])
+@premium_plan_required
 def inventory_report(request):
     pg_id = request.query_params.get('pg_id')
     if request.user.role != 'OWNER':
@@ -181,6 +322,7 @@ def inventory_report(request):
 
 @api_view(['GET'])
 @permission_classes([IsOwner])
+@premium_plan_required
 def resident_report(request):
     pg_id = request.query_params.get('pg_id')
     if request.user.role != 'OWNER':
@@ -202,6 +344,7 @@ def resident_report(request):
 
 @api_view(['GET'])
 @permission_classes([IsOwner])
+@premium_plan_required
 def billing_report(request):
     pg_id = request.query_params.get('pg_id')
     if request.user.role != 'OWNER':
@@ -236,10 +379,10 @@ def billing_report(request):
 import csv
 from django.http import HttpResponse
 from io import BytesIO
-from .models import MealAnalyticsLog
 
 @api_view(['GET'])
 @permission_classes([IsOwner])
+@premium_plan_required
 def export_data(request):
     try:
         report_type = request.query_params.get('type')

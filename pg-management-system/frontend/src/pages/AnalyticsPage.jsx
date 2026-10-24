@@ -14,17 +14,17 @@ const cardClass = 'bg-white border border-gray-200 rounded-lg';
 
 const StatBox = ({ label, value, sub }) => (
   <div className={`${cardClass} p-4 flex flex-col justify-between min-h-[88px]`}>
-    <p className="text-[11px] font-medium text-gray-500 uppercase tracking-wide">{label}</p>
+    <p className="text-[11px] font-medium text-gray-500">{label}</p>
     <div>
       <p className="text-2xl font-bold text-gray-900 leading-tight">{value}</p>
-      {sub && <p className="text-xs text-gray-400 mt-0.5">{sub}</p>}
+      {sub && <p className="text-xs text-gray-500 mt-0.5">{sub}</p>}
     </div>
   </div>
 );
 
 const LoadingSpinner = () => (
   <div className="flex justify-center items-center py-16">
-    <svg className="animate-spin h-5 w-5 text-gray-400" fill="none" viewBox="0 0 24 24">
+    <svg className="animate-spin h-5 w-5 text-gray-500" fill="none" viewBox="0 0 24 24">
       <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
       <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
     </svg>
@@ -32,7 +32,7 @@ const LoadingSpinner = () => (
 );
 
 const Empty = ({ text = 'No data yet' }) => (
-  <div className="flex flex-col items-center justify-center py-16 text-gray-400">
+  <div className="flex flex-col items-center justify-center py-16 text-gray-500">
     <svg className="w-8 h-8 mb-2 opacity-40" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
       <path strokeLinecap="round" strokeLinejoin="round" d="M20.25 7.5l-.625 10.632a2.25 2.25 0 01-2.247 2.118H6.622a2.25 2.25 0 01-2.247-2.118L3.75 7.5M10 11.25h4M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125z" />
     </svg>
@@ -266,7 +266,7 @@ const AnalyticsPage = () => {
           <StatBox label="Healthy" value={inventoryStats.healthy_items || 0} sub={`${health}% health`} />
           <StatBox label="Critical" value={inventoryStats.critical_items || 0} sub="below minimum" />
           <div className={`${cardClass} p-4 flex flex-col justify-between min-h-[88px]`}>
-            <p className="text-[11px] font-medium text-gray-500 uppercase tracking-wide">Health Score</p>
+            <p className="text-[11px] font-medium text-gray-500">Health Score</p>
             <div className="flex items-baseline gap-1">
               <span className={`text-2xl font-bold ${health >= 70 ? 'text-emerald-600' : health >= 40 ? 'text-amber-600' : 'text-red-600'}`}>
                 {health}%
@@ -358,7 +358,7 @@ const AnalyticsPage = () => {
       <div className="space-y-4">
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div className={`${cardClass} p-4 flex flex-col justify-between min-h-[88px] col-span-2 sm:col-span-1`}>
-            <p className="text-[11px] font-medium text-gray-500 uppercase tracking-wide">MRR</p>
+            <p className="text-[11px] font-medium text-gray-500">MRR</p>
             <p className="text-2xl font-bold text-gray-900">₹{(billingStats.mrr || 0).toLocaleString()}</p>
           </div>
           <StatBox label="Active Subs" value={billingStats.active_subscriptions || 0} />
@@ -395,7 +395,7 @@ const AnalyticsPage = () => {
             onChange={(e) => setSelectedPg(e.target.value)}
             className="text-sm border border-gray-300 rounded-md px-3 py-1.5 bg-white focus:outline-none focus:ring-1 focus:ring-gray-900 focus:border-gray-900"
           >
-            <option value="">All PGs</option>
+            <option value="">All Properties</option>
             {pgs?.map(pg => <option key={pg.id} value={pg.id}>{pg.name}</option>)}
           </select>
           {activeTab !== 'Overview' && (
@@ -413,7 +413,7 @@ const AnalyticsPage = () => {
           <button
             key={tab}
             onClick={() => setActiveTab(tab)}
-            className={`px-3 py-2 text-xs font-semibold whitespace-nowrap border-b-2 transition ${activeTab === tab ? 'border-gray-900 text-gray-900' : 'border-transparent text-gray-400 hover:text-gray-600'}`}
+            className={`px-3 py-2 text-xs font-semibold whitespace-nowrap border-b-2 transition ${activeTab === tab ? 'border-gray-900 text-gray-900' : 'border-transparent text-gray-500 hover:text-gray-600'}`}
           >
             {tab}
           </button>

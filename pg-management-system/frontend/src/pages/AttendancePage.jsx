@@ -2,6 +2,24 @@ import { useState, useRef, useCallback, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import Webcam from 'react-webcam';
 import api from '../services/api';
+import PageHeader from '../components/PageHeader';
+
+/*
+ * Form copy and controls.
+ *
+ * The labels used to be set in 11px uppercase with wide tracking, which at
+ * phone width turned "Meal (optional)" into three stacked lines beside "Scan
+ * type" and made the pair look like a screenshot of a desktop form. They are
+ * sentence case now, and the two controls only share a row once there is room
+ * for both.
+ *
+ * The fields use `.field` rather than a local class so the focus ring, border
+ * and background match every other input in the app instead of this page
+ * inventing its own grey.
+ */
+const Label = ({ children }) => (
+  <label className="mb-1.5 block text-[13px] font-medium text-gray-700">{children}</label>
+);
 
 const AttendancePage = () => {
   const queryClient = useQueryClient();
@@ -80,7 +98,7 @@ const AttendancePage = () => {
   const handleSubmit = (e) => {
     e.preventDefault();
     if (!file || !pgId) {
-      setResultMessage('Failed: Please capture face and select PG.');
+      setResultMessage('Failed: Please capture face and select a property.');
       return;
     }
     const formData = new FormData();
@@ -185,10 +203,10 @@ const AttendancePage = () => {
 
   return (
     <div className="space-y-4 pb-8">
-      <div>
-        <h1 className="text-xl font-bold text-gray-900">Attendance</h1>
-        <p className="text-sm text-gray-500 mt-0.5">Scan faces and track attendance in real-time.</p>
-      </div>
+      <PageHeader
+        title="Attendance"
+        subtitle="Scan a face to log entry or exit, then follow the timeline."
+      />
 
       <div className="flex flex-col lg:flex-row gap-8">
         {/* Left Column: Scanner */}
@@ -198,24 +216,26 @@ const AttendancePage = () => {
             
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">Select PG</label>
-                <select value={pgId} onChange={e => setPgId(e.target.value)} required className="w-full bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-indigo-500 focus:border-indigo-500 p-2.5">
-                  <option value="">-- Choose PG --</option>
+                <Label>Property</Label>
+                <select value={pgId} onChange={e => setPgId(e.target.value)} required className="field cursor-pointer">
+                  <option value="">Choose a property</option>
                   {pgs?.map(pg => <option key={pg.id} value={pg.id}>{pg.name}</option>)}
                 </select>
               </div>
-              
-              <div className="grid grid-cols-2 gap-4">
+
+              {/* Stacked until `sm`: two labelled selects side by side at
+                  288px left "Meal (optional)" wrapping onto three lines. */}
+              <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">Scan Type</label>
-                  <select value={scanType} onChange={e => setScanType(e.target.value)} required className="w-full bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-indigo-500 focus:border-indigo-500 p-2.5">
-                    <option value="ENTRY">Entry (In)</option>
-                    <option value="EXIT">Exit (Out)</option>
+                  <Label>Scan type</Label>
+                  <select value={scanType} onChange={e => setScanType(e.target.value)} required className="field cursor-pointer">
+                    <option value="ENTRY">Entry (in)</option>
+                    <option value="EXIT">Exit (out)</option>
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">Meal (Optional)</label>
-                  <select value={mealType} onChange={e => setMealType(e.target.value)} className="w-full bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-indigo-500 focus:border-indigo-500 p-2.5">
+                  <Label>Meal</Label>
+                  <select value={mealType} onChange={e => setMealType(e.target.value)} className="field cursor-pointer">
                     <option value="">None</option>
                     <option value="BREAKFAST">Breakfast</option>
                     <option value="LUNCH">Lunch</option>
@@ -225,8 +245,11 @@ const AttendancePage = () => {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">Live Camera</label>
-                <div className="relative rounded-xl overflow-hidden bg-gray-900 aspect-video flex items-center justify-center border-2 border-dashed border-gray-300">
+                <Label>Camera</Label>
+                {/* A dashed outline around a live feed read as a placeholder
+                    for an image that never arrived. The feed is the surface,
+                    so it takes the frame directly. */}
+                <div className="relative overflow-hidden rounded-md bg-gray-900 aspect-video flex items-center justify-center">
                   {!imageSrc ? (
                     <Webcam
                       audio={false}
@@ -238,29 +261,29 @@ const AttendancePage = () => {
                   ) : (
                     <img src={imageSrc} alt="Captured Face" className="w-full h-full object-cover" />
                   )}
-                  
+
                   {!imageSrc && (
                     <div className="absolute inset-0 pointer-events-none flex flex-col items-center justify-center">
                       <div className="w-32 h-32 border-2 border-white/50 rounded-full"></div>
-                      <span className="text-white/70 text-xs mt-2 bg-black/50 px-2 py-1 rounded">Align face in circle</span>
+                      <span className="text-white/80 text-xs mt-2 bg-black/60 px-2 py-1 rounded">Align face in circle</span>
                     </div>
                   )}
                 </div>
-                
-                <div className="mt-3 flex gap-2">
+
+                <div className="mt-3">
                   {!imageSrc ? (
-                    <button type="button" onClick={capture} className="flex-1 bg-white border border-gray-300 text-gray-700 font-semibold py-2 px-4 rounded-lg hover:bg-gray-50 transition shadow-sm">
-                      Capture Photo
+                    <button type="button" onClick={capture} className="btn btn-secondary btn-block">
+                      Capture photo
                     </button>
                   ) : (
-                    <button type="button" onClick={retake} className="flex-1 bg-white border border-gray-300 text-gray-700 font-semibold py-2 px-4 rounded-lg hover:bg-gray-50 transition shadow-sm">
+                    <button type="button" onClick={retake} className="btn btn-secondary btn-block">
                       Retake
                     </button>
                   )}
                 </div>
               </div>
 
-              <button type="submit" disabled={markMutation.isPending || !file} className="w-full bg-indigo-600 text-white font-bold py-3 px-4 rounded-lg hover:bg-indigo-700 disabled:opacity-50 transition shadow-sm flex justify-center items-center gap-2 mt-4">
+              <button type="submit" disabled={markMutation.isPending || !file} className="btn btn-lg btn-primary btn-block mt-4">
                 {markMutation.isPending ? (
                   <>
                     <svg className="animate-spin h-5 w-5 text-white" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
@@ -294,13 +317,13 @@ const AttendancePage = () => {
               <div className="flex bg-gray-100 p-1 rounded-lg">
                 <button
                   onClick={() => setActiveTab('TIMELINE')}
-                  className={`px-4 py-2 rounded-md text-sm font-bold transition-colors ${activeTab === 'TIMELINE' ? 'bg-white text-indigo-600 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}
+                  className={`px-4 py-2 rounded-md text-sm font-bold transition-colors ${activeTab === 'TIMELINE' ? 'bg-white text-brand-600 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}
                 >
                   Timeline Log
                 </button>
                 <button
                   onClick={() => setActiveTab('ROOMS')}
-                  className={`px-4 py-2 rounded-md text-sm font-bold transition-colors ${activeTab === 'ROOMS' ? 'bg-white text-indigo-600 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}
+                  className={`px-4 py-2 rounded-md text-sm font-bold transition-colors ${activeTab === 'ROOMS' ? 'bg-white text-brand-600 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}
                 >
                   Room Occupancy
                 </button>
@@ -308,10 +331,11 @@ const AttendancePage = () => {
 
               {activeTab === 'TIMELINE' && (
                 <div className="w-full sm:w-64">
-                  <select 
-                    value={selectedResidentId} 
+                  <select
+                    value={selectedResidentId}
                     onChange={e => setSelectedResidentId(e.target.value)}
-                    className="w-full bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-indigo-500 focus:border-indigo-500 p-2.5"
+                    aria-label="Filter timeline by resident"
+                    className="field cursor-pointer"
                   >
                     <option value="">All Residents</option>
                     {pgResidents.map(r => (
@@ -327,9 +351,9 @@ const AttendancePage = () => {
               <>
                 {/* Resident Summary Card (if selected) */}
                 {selectedResident && (
-                  <div className="mb-8 p-5 bg-gradient-to-br from-indigo-50 to-white border border-indigo-100 rounded-xl shadow-sm">
+                  <div className="mb-8 p-5 bg-white border border-gray-200 rounded-lg shadow-sm">
                     <div className="flex items-center gap-4">
-                      <div className="w-16 h-16 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-600 font-bold text-xl">
+                      <div className="w-16 h-16 rounded-full bg-brand-100 flex items-center justify-center text-brand-600 font-bold text-xl">
                         {selectedResident.name.charAt(0)}
                       </div>
                       <div className="flex-1">
@@ -340,13 +364,13 @@ const AttendancePage = () => {
                         <div className="mt-2 flex gap-4 text-sm">
                           <span className="font-medium text-gray-700">Phone: <span className="font-normal text-gray-500">{selectedResident.phone || 'N/A'}</span></span>
                           <span className="font-medium text-gray-700">Status: <span className={`font-bold ${residentStats?.latest?.scan_type === 'ENTRY' ? 'text-emerald-600' : 'text-amber-600'}`}>
-                            {residentStats?.latest ? (residentStats.latest.scan_type === 'ENTRY' ? 'In PG' : 'Out') : 'Unknown'}
+                            {residentStats?.latest ? (residentStats.latest.scan_type === 'ENTRY' ? 'In' : 'Out') : 'Unknown'}
                           </span></span>
                         </div>
                       </div>
                       <div className="hidden sm:block text-right">
-                        <div className="text-2xl font-black text-indigo-600">{residentStats?.entries || 0}</div>
-                        <div className="text-xs font-bold text-gray-400 uppercase tracking-wide">Total Entries</div>
+                        <div className="text-2xl font-black text-brand-600">{residentStats?.entries || 0}</div>
+                        <div className="text-xs font-bold text-gray-500">Total Entries</div>
                       </div>
                     </div>
                   </div>
@@ -355,9 +379,9 @@ const AttendancePage = () => {
                 {/* Timeline View */}
                 <div className="relative border-l-2 border-gray-100 ml-4 md:ml-6 mt-4 space-y-8 h-[500px] overflow-y-auto pr-4 custom-scrollbar">
                   {loadingLogs ? (
-                    <div className="pl-6 text-gray-400 italic">Loading logs...</div>
+                    <div className="pl-6 text-gray-500 italic">Loading logs...</div>
                   ) : displayLogs.length === 0 ? (
-                    <div className="pl-6 text-gray-400 italic">No attendance records found.</div>
+                    <div className="pl-6 text-gray-500 italic">No attendance records found.</div>
                   ) : (
                     displayLogs.map((log) => (
                       <div key={log.id} className="relative pl-6 sm:pl-8 group">
@@ -365,24 +389,24 @@ const AttendancePage = () => {
                           log.scan_type === 'ENTRY' ? 'bg-emerald-500' : 'bg-amber-500'
                         }`}></div>
                         
-                        <div className="bg-gray-50/50 hover:bg-gray-50 p-4 rounded-xl border border-gray-100 transition-colors">
+                        <div className="bg-gray-50/50 hover:bg-gray-50 p-4 rounded-lg border border-gray-100 transition-colors">
                           <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2">
                             <div>
                               <div className="flex items-center gap-2 mb-1">
-                                <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${
+                                <span className={`px-2 py-0.5 rounded text-[10px] font-semibold ${
                                   log.scan_type === 'ENTRY' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
                                 }`}>
-                                  {log.scan_type}
+                                  {log.scan_type === 'ENTRY' ? 'In' : 'Out'}
                                 </span>
                                 <span className="text-sm font-semibold text-gray-900">
                                   {new Date(log.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                                 </span>
-                                <span className="text-xs text-gray-400">
+                                <span className="text-xs text-gray-500">
                                   {new Date(log.timestamp).toLocaleDateString()}
                                 </span>
                               </div>
                               {!selectedResidentId && (
-                                <h4 className="font-bold text-indigo-600 text-sm mt-1">{log.resident_details?.name}</h4>
+                                <h4 className="font-bold text-brand-600 text-sm mt-1">{log.resident_details?.name}</h4>
                               )}
                               <p className="text-xs text-gray-500 mt-0.5">
                                 {log.resident_details?.room_details?.pg?.name} • Room {log.resident_details?.room_details?.room_number}
@@ -401,21 +425,21 @@ const AttendancePage = () => {
             {activeTab === 'ROOMS' && (
               <div className="space-y-6">
                 
-                <div className="flex flex-wrap gap-4 text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">
+                <div className="flex flex-wrap gap-4 text-xs font-bold text-gray-500 mb-2">
                   <div className="flex items-center gap-1.5"><div className="w-3 h-3 rounded-full bg-emerald-500"></div> All Present</div>
                   <div className="flex items-center gap-1.5"><div className="w-3 h-3 rounded-full bg-amber-500"></div> Partially Present</div>
                   <div className="flex items-center gap-1.5"><div className="w-3 h-3 rounded-full bg-rose-500"></div> All Missing</div>
                   <div className="flex items-center gap-1.5"><div className="w-3 h-3 rounded-full bg-gray-300"></div> Empty Room</div>
                 </div>
 
-                {!pgId && <div className="text-amber-600 text-sm font-medium p-3 bg-amber-50 border border-amber-200 rounded-lg">Select a PG from the left to filter rooms. Showing all available rooms.</div>}
+                {!pgId && <div className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm font-medium text-amber-700">Select a property above to filter rooms. Showing all available rooms.</div>}
 
                 {roomOccupancyStats.length === 0 ? (
-                  <div className="text-gray-400 italic mt-8">No rooms found.</div>
+                  <div className="text-gray-500 italic mt-8">No rooms found.</div>
                 ) : (
                   <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4 max-h-[500px] overflow-y-auto pr-2 custom-scrollbar">
                     {roomOccupancyStats.map(room => (
-                      <div key={room.id} className={`relative p-4 rounded-xl border ${room.borderColor} ${room.bgColor} flex flex-col justify-between aspect-square group transition-all hover:scale-[1.02] hover:shadow-md cursor-default`}>
+                      <div key={room.id} className={`relative p-4 rounded-lg border ${room.borderColor} ${room.bgColor} flex flex-col justify-between aspect-square group transition-all hover:scale-[1.02] hover:shadow-md cursor-default`}>
                         <div>
                           <h4 className={`text-2xl font-black ${room.textColor}`}>Room {room.room_number}</h4>
                           <p className="text-xs text-gray-500 font-medium mt-1">Floor {room.floor}</p>
@@ -425,17 +449,17 @@ const AttendancePage = () => {
                           {room.totalAssigned > 0 ? (
                             <div className="flex items-baseline gap-1 mt-3">
                               <span className={`text-3xl font-black ${room.textColor}`}>{room.presentCount}</span>
-                              <span className="text-sm font-bold text-gray-400">/ {room.totalAssigned} In</span>
+                              <span className="text-sm font-bold text-gray-500">/ {room.totalAssigned} In</span>
                             </div>
                           ) : (
-                            <div className="mt-4 text-sm font-bold text-gray-400">Vacant</div>
+                            <div className="mt-4 text-sm font-bold text-gray-500">Vacant</div>
                           )}
                         </div>
 
                         {/* Tooltip / Overlay on Hover for Resident Names */}
                         {room.totalAssigned > 0 && (
-                          <div className="absolute inset-0 bg-white/95 border border-gray-200 rounded-xl p-3 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col overflow-y-auto custom-scrollbar z-10 shadow-lg">
-                            <h5 className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2 border-b pb-1">Occupants</h5>
+                          <div className="absolute inset-0 bg-white/95 border border-gray-200 rounded-lg p-3 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col overflow-y-auto custom-scrollbar z-10 shadow-lg">
+                            <h5 className="text-xs font-bold text-gray-500 mb-2 border-b pb-1">Occupants</h5>
                             <div className="space-y-1.5">
                               {room.residentStatuses.map(rs => (
                                 <div key={rs.resident.id} className="flex justify-between items-center">

@@ -1,5 +1,6 @@
 import axios from 'axios';
 import useAuthStore from '../store/useAuthStore';
+import usePlanGateStore from '../store/usePlanGateStore';
 
 let baseURL = import.meta.env.VITE_API_URL || (import.meta.env.MODE === 'production' ? 'https://backend.stayora.va7.dev/api/' : 'http://localhost:8000/api/');
 if (!baseURL.endsWith('/api') && !baseURL.endsWith('/api/')) {
@@ -30,13 +31,33 @@ api.interceptors.response.use(
   (response) => response,
   async (error) => {
     const originalRequest = error.config;
+
+    // 402 is the backend's plan gate (see core/exceptions.py). This is the
+    // deepest of the three places a tier can bite: the page is already on
+    // screen and one of its queries came back refused. Rather than let each
+    // page invent its own message, the shared dialog explains it and the page
+    // keeps whatever state it already had.
+    if (error.response?.status === 402) {
+      const url = originalRequest?.url ?? '';
+      // The backend does not say which tier it wanted, but every paid module
+      // maps cleanly here: analytics and its reports are Premium, the rest
+      // (inventory, menus) are Standard.
+      const minPlan = /analytics/i.test(url) && !/summary/i.test(url) ? 'PREMIUM' : 'STANDARD';
+      // Grouped by the page on screen so a screen whose three queries all
+      // come back refused asks once rather than once each.
+      usePlanGateStore.getState().open({ minPlan, scope: window.location.pathname });
+    }
     if (error.response?.status === 401 && !originalRequest._retry && !originalRequest.url.includes('login')) {
       originalRequest._retry = true;
       try {
         const refreshToken = useAuthStore.getState().refreshToken;
         if (!refreshToken) throw new Error("No refresh token");
-        
-        const res = await axios.post(`${api.defaults.baseURL}/refresh/`, {
+
+        // baseURL already ends with '/', so appending '/refresh/' blindly
+        // produced '/api//refresh/': a 404 that logged every user out the
+        // moment their access token expired.
+        const refreshURL = `${api.defaults.baseURL.replace(/\/+$/, '')}/refresh/`;
+        const res = await axios.post(refreshURL, {
           refresh: refreshToken
         });
         

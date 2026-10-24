@@ -3,6 +3,7 @@ from rest_framework.permissions import IsAuthenticated
 from .models import PG, Room
 from .serializers import PGSerializer, RoomSerializer
 from core.permissions import IsOwnerOrManager
+from billing.models import Subscription, SubscriptionHistory
 
 class PGViewSet(viewsets.ModelViewSet):
     queryset = PG.objects.all()
@@ -16,9 +17,25 @@ class PGViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         if self.request.user.role == 'OWNER':
-            serializer.save(owner=self.request.user)
+            pg = serializer.save(owner=self.request.user)
         else:
-            serializer.save()
+            pg = serializer.save()
+        # Every new property starts on the free Basic plan. It has no end date
+        # because Basic is not a trial: it simply stays until the owner pays
+        # for Standard or Premium.
+        Subscription.objects.create(
+            pg=pg,
+            plan=Subscription.PlanType.BASIC,
+            status=Subscription.StatusType.ACTIVE,
+            end_date=None,
+        )
+        SubscriptionHistory.objects.create(
+            pg=pg,
+            plan=Subscription.PlanType.BASIC,
+            action=SubscriptionHistory.ActionType.PURCHASE,
+            amount=0,
+            notes='Free Basic plan activated on property creation.',
+        )
 
 class RoomViewSet(viewsets.ModelViewSet):
     queryset = Room.objects.all()

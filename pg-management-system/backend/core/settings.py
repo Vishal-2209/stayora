@@ -80,6 +80,9 @@ DATABASES = {
 }
 
 REDIS_URL = os.environ.get('REDIS_URL', None)
+# apitxt.com transactional SMS: used to send phone-OTP codes at signup.
+# Kept server-side only; the browser never sees this key.
+SMS_API_KEY = os.environ.get('SMS_API_KEY', '')
 if REDIS_URL:
     CACHES = {
         "default": {
@@ -119,6 +122,36 @@ MEDIA_URL = os.environ.get('MEDIA_URL', '/media/')
 # Render's ephemeral disk wipes uploads on every redeploy.
 MEDIA_ROOT = os.environ.get('MEDIA_ROOT', str(BASE_DIR / 'media'))
 
+# WhiteNoise serves collected static from the app itself, so Render needs no
+# separate CDN/`collectstatic` host. The compressed+manifest storage also
+# fingerprints files so they can be cached aggressively.
+STORAGES = {
+    "default": {
+        "BACKEND": "django.core.files.storage.FileSystemStorage",
+    },
+    "staticfiles": {
+        "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage",
+    },
+}
+
+# HTTPS/security hardening. Only active when DEBUG is off, so the local dev
+# server keeps working over plain http://localhost.
+if not DEBUG:
+    # Render terminates TLS at its own proxy and forwards the original scheme
+    # in this header: without it Django never knows the request was HTTPS.
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    SECURE_SSL_REDIRECT = os.environ.get('DJANGO_SECURE_SSL_REDIRECT', '1') == '1'
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_CONTENT_TYPE_NOSNIFF = True
+    SECURE_REFERRER_POLICY = 'same-origin'
+    X_FRAME_OPTIONS = 'DENY'
+    # 1 year. Start low (or 0) until you are certain every asset is served
+    # over HTTPS, then raise it.
+    SECURE_HSTS_SECONDS = int(os.environ.get('DJANGO_SECURE_HSTS_SECONDS', '31536000'))
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+
+
 CORS_ALLOW_ALL_ORIGINS = False
 CORS_ALLOWED_ORIGINS = os.environ.get(
     'CORS_ALLOWED_ORIGINS',
@@ -130,6 +163,13 @@ CSRF_TRUSTED_ORIGINS = os.environ.get(
     'CSRF_TRUSTED_ORIGINS',
     'https://stayora.va7.dev,https://app.stayora.va7.dev,https://backend.stayora.va7.dev,http://localhost:5173',
 ).split(',')
+
+# ── Razorpay (Standard Checkout) ─────────────────────────────────────────────
+# Secrets are read from env only. KEY_SECRET must never be exposed to the
+# browser: the frontend gets the key id via VITE_RAZORPAY_KEY_ID.
+RAZORPAY_KEY_ID = os.environ.get('RAZORPAY_KEY_ID', '')
+RAZORPAY_KEY_SECRET = os.environ.get('RAZORPAY_KEY_SECRET', '')
+RAZORPAY_CURRENCY = os.environ.get('RAZORPAY_CURRENCY', 'INR')
 
 AUTH_USER_MODEL = 'accounts.User'
 

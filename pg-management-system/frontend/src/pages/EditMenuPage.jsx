@@ -131,7 +131,7 @@ const EditMenuPage = () => {
   if (isLoading) {
     return (
       <div className="flex justify-center items-center py-12">
-        <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-indigo-600"></div>
+        <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-brand-600"></div>
       </div>
     );
   }
@@ -155,14 +155,14 @@ const EditMenuPage = () => {
       <form onSubmit={handleSubmit} className="space-y-6">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div>
-            <label className="block text-sm font-semibold text-gray-700 mb-1">PG Name</label>
+            <label className="block text-sm font-semibold text-gray-700 mb-1">Property</label>
             <select
               value={pgId}
               onChange={(e) => setPgId(e.target.value)}
-              className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md bg-gray-50 focus:ring-indigo-500 focus:border-indigo-500 text-sm"
+              className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md bg-gray-50 focus:ring-brand-500 focus:border-brand-500 text-sm"
               required
             >
-              <option value="" disabled>Select PG</option>
+              <option value="" disabled>Select Property</option>
               {pgs?.map(pg => (
                 <option key={pg.id} value={pg.id}>{pg.name}</option>
               ))}
@@ -174,7 +174,7 @@ const EditMenuPage = () => {
             <select
               value={dayOfWeek}
               onChange={(e) => setDayOfWeek(e.target.value)}
-              className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md bg-gray-50 focus:ring-indigo-500 focus:border-indigo-500 text-sm"
+              className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md bg-gray-50 focus:ring-brand-500 focus:border-brand-500 text-sm"
               required
             >
               <option value="">Select Day</option>
@@ -189,7 +189,7 @@ const EditMenuPage = () => {
             <select
               value={mealType}
               onChange={(e) => setMealType(e.target.value)}
-              className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md bg-gray-50 focus:ring-indigo-500 focus:border-indigo-500 text-sm"
+              className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md bg-gray-50 focus:ring-brand-500 focus:border-brand-500 text-sm"
               required
             >
               <option value="">Select Meal</option>
@@ -209,7 +209,7 @@ const EditMenuPage = () => {
                 value={item.item_name}
                 onChange={(e) => handleItemChange(index, e.target.value)}
                 placeholder="e.g. Aloo Paratha, Curd"
-                className="flex-1 px-3 py-2 border border-gray-300 rounded-md focus:ring-indigo-500 focus:border-indigo-500 text-sm"
+                className="flex-1 px-3 py-2 border border-gray-300 rounded-md focus:ring-brand-500 focus:border-brand-500 text-sm"
                 required
               />
               <button
@@ -228,7 +228,7 @@ const EditMenuPage = () => {
           <button
             type="button"
             onClick={handleAddItem}
-            className="mt-2 text-indigo-600 hover:text-indigo-800 text-sm font-semibold flex items-center"
+            className="mt-2 text-brand-600 hover:text-brand-800 text-sm font-semibold flex items-center"
           >
             <svg className="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v16m8-8H4" />
@@ -247,7 +247,7 @@ const EditMenuPage = () => {
           </button>
           <button
             type="submit"
-            className="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-semibold shadow-sm transition duration-150 ease-in-out disabled:opacity-50"
+            className="px-5 py-2 bg-brand-600 hover:bg-brand-700 text-white rounded-lg text-sm font-semibold shadow-sm transition duration-150 ease-in-out disabled:opacity-50"
             disabled={updateMutation.isPending}
           >
             {updateMutation.isPending ? 'Saving...' : 'Save Changes'}

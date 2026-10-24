@@ -1,28 +1,14 @@
-import useAuthStore from '../store/useAuthStore';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
 import useLayoutStore from '../store/useLayoutStore';
-import api from '../services/api';
 
 const Navbar = () => {
-  const { user, logout, refreshToken } = useAuthStore();
   const { toggleMobileSidebar } = useLayoutStore();
-  const navigate = useNavigate();
   const location = useLocation();
-
-  const handleLogout = async () => {
-    try {
-      if (refreshToken) await api.post('/logout/', { refresh: refreshToken });
-    } catch { /* silent */ }
-    finally {
-      logout();
-      navigate('/login');
-    }
-  };
 
   const getPageTitle = () => {
     const p = location.pathname;
     if (p.includes('dashboard') || p.includes('chef-dashboard')) return 'Dashboard';
-    if (p.includes('pgs')) return 'PGs';
+    if (p.includes('pgs')) return 'Properties';
     if (p.includes('residents')) return 'Residents';
     if (p.includes('attendance')) return 'Attendance';
     if (p.includes('menus')) return 'Menu';
@@ -34,24 +20,22 @@ const Navbar = () => {
   };
 
   return (
-    <header className="h-14 bg-white border-b border-gray-200 flex items-center justify-between px-4 md:px-6 shrink-0">
-      <div className="flex items-center gap-3">
-        <button onClick={toggleMobileSidebar} className="md:hidden p-1.5 -ml-1.5 text-gray-500 hover:text-gray-900 rounded-md hover:bg-gray-100 transition">
-          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" /></svg>
-        </button>
-        <img src="/logo.png" alt="" className="h-5 w-5 object-contain md:hidden" />
-        <h1 className="text-sm font-semibold text-gray-900">{getPageTitle()}</h1>
-      </div>
-
-      <div className="flex items-center gap-3">
-        <span className="hidden sm:inline text-sm text-gray-600">{user?.first_name || user?.username}</span>
-        <div className="w-8 h-8 rounded-md bg-gray-100 flex items-center justify-center text-xs font-semibold text-gray-600">
-          {(user?.first_name?.[0] || user?.username?.[0] || '?').toUpperCase()}
-        </div>
-        <button onClick={handleLogout} className="text-sm text-gray-500 hover:text-gray-900 font-medium px-2 py-1 rounded-md hover:bg-gray-100 transition">
-          Logout
-        </button>
-      </div>
+    <header className="h-14 flex shrink-0 items-center gap-2.5 border-b border-gray-200 bg-white px-4 md:px-6">
+      {/*
+        Just the menu control and the page name. Identity and sign-out live in
+        the rail instead: on a phone this bar is 44px of vertical budget, and
+        an avatar plus a logout affordance next to the title pushed the row
+        into three competing weights for no gain, since the drawer they open
+        already carries the account.
+      */}
+      <button
+        onClick={toggleMobileSidebar}
+        aria-label="Open menu"
+        className="-ml-1 grid h-9 w-9 shrink-0 place-items-center rounded-md text-gray-500 transition hover:bg-gray-100 hover:text-gray-900 md:hidden"
+      >
+        <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" /></svg>
+      </button>
+      <h1 className="truncate text-[15px] font-semibold tracking-[-0.01em] text-gray-900">{getPageTitle()}</h1>
     </header>
   );
 };

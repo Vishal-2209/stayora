@@ -1,137 +1,402 @@
 import { useQuery } from '@tanstack/react-query';
-import useAuthStore from '../store/useAuthStore';
-import api from '../services/api';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import useAuthStore from '../store/useAuthStore';
+import api from '../services/api';
+import usePlan from '../hooks/usePlan';
+
+/**
+ * Owner home screen.
+ *
+ * The shape here is deliberate, and it is mostly made of things this screen
+ * does *not* do:
+ *
+ *   - No card per section. The default move is four rounded boxes with a
+ *     border and a header inside each, which reads as a template because
+ *     nothing is more important than anything else. Sections sit directly on
+ *     the page and are separated by hairlines, so the hierarchy comes from
+ *     space and weight rather than from framing.
+ *   - No "Quick actions" list. A card of icon + label + chevron rows is
+ *     decoration pretending to be navigation. The two actions an owner
+ *     actually takes from here are buttons in the header.
+ *   - No uppercase micro-caps over every number. One 12px sentence-case
+ *     label, one number, one line of context. Nothing shouts.
+ *   - No progress-bar-per-property. The bar is 3px, square-ended and sits
+ *     beside the number it describes, so it reads as a data mark rather
+ *     than a widget.
+ *
+ * The screen is also built around the exception rather than the total: an
+ * owner opening the app at 9am wants to know who is missing, so "Needs
+ * attention" leads and is driven by `absent_today` and per-property
+ * occupancy, both free-tier fields.
+ */
+
+const quickActions = [
+  {
+    name: 'Add resident',
+    path: '/residents/new',
+    roles: ['OWNER', 'MANAGER'],
+    variant: 'primary',
+  },
+  {
+    name: 'Mark attendance',
+    path: '/attendance',
+    roles: ['OWNER', 'MANAGER'],
+    variant: 'secondary',
+  },
+  {
+    name: 'Chef dashboard',
+    path: '/chef-dashboard',
+    roles: ['CHEF'],
+    variant: 'secondary',
+  },
+];
+
+const meals = [
+  { key: 'breakfast_attendance', label: 'Breakfast', tag: 'actual' },
+  { key: 'predicted_lunch', label: 'Lunch', tag: 'forecast' },
+  { key: 'predicted_dinner', label: 'Dinner', tag: 'forecast' },
+];
+
+const Section = ({ title, action, children }) => (
+  <section>
+    <div className="flex items-baseline justify-between gap-3">
+      <h2 className="text-[13.5px] font-semibold tracking-[-0.01em] text-gray-900">{title}</h2>
+      {action}
+    </div>
+    <div className="mt-3 border-t border-gray-200">{children}</div>
+  </section>
+);
+
+const Skeleton = () => (
+  <div className="space-y-8">
+    <div className="h-16 w-72 animate-pulse bg-gray-100" />
+    <div className="grid grid-cols-2 divide-y divide-gray-200 border-y border-gray-200 sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+      {[0, 1, 2, 3].map((i) => (
+        <div key={i} className="h-20 animate-pulse px-4 py-4">
+          <div className="h-3 w-20 bg-gray-100" />
+          <div className="mt-3 h-7 w-16 bg-gray-100" />
+        </div>
+      ))}
+    </div>
+    <div className="grid gap-8 lg:grid-cols-[1.35fr_1fr]">
+      <div className="h-64 animate-pulse bg-gray-100" />
+      <div className="h-64 animate-pulse bg-gray-100" />
+    </div>
+  </div>
+);
 
 const DashboardPage = () => {
-  const user = useAuthStore(state => state.user);
-  const isChefOrManager = ['CHEF', 'MANAGER', 'OWNER'].includes(user?.role);
+  const user = useAuthStore((s) => s.user);
+  const { hasPremium } = usePlan();
   const [pgId, setPgId] = useState('');
+
+  const canOperate = ['OWNER', 'MANAGER', 'CHEF'].includes(user?.role);
+
+  const { data: s, isLoading } = useQuery({
+    queryKey: ['dashboard_summary'],
+    queryFn: () => api.get('/analytics/summary/').then((r) => r.data),
+    enabled: canOperate,
+    staleTime: 15_000,
+  });
 
   const { data: pgs } = useQuery({
     queryKey: ['pgs'],
-    queryFn: () => api.get('/pgs/').then(res => res.data),
-    enabled: isChefOrManager
+    queryFn: () => api.get('/pgs/').then((r) => r.data),
+    enabled: canOperate && hasPremium,
   });
 
   const { data: prediction } = useQuery({
     queryKey: ['meal_prediction', pgId],
-    queryFn: () => api.get(`/analytics/meal-prediction/?pg_id=${pgId}`).then(res => res.data),
-    enabled: isChefOrManager
+    queryFn: () => api.get(`/analytics/meal-prediction/?pg_id=${pgId}`).then((r) => r.data),
+    enabled: canOperate && hasPremium,
   });
 
-  const quickActions = [
-    { 
-      name: 'Add Resident', 
-      path: '/residents/new', 
-      color: 'text-indigo-600 bg-indigo-50',
-      icon: <path strokeLinecap="round" strokeLinejoin="round" d="M19 7.5v3m0 0v3m0-3h3m-3 0h-3m-2.25-4.125a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zM4 19.235v-.11a6.375 6.375 0 0112.75 0v.109A12.318 12.318 0 0110.374 21c-2.331 0-4.512-.645-6.374-1.766z" />
+  if (isLoading || !s) return <Skeleton />;
+
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+
+  const actions = quickActions.filter((a) => a.roles.includes(user?.role));
+
+  // The exceptions first, then the shape of the estate. Each line is an
+  // owner's actual next step, not a number without a verb attached.
+  const thin = s.property_stats.filter((p) => p.residents === 0);
+  const quiet = s.property_stats.filter((p) => p.residents > 0 && p.occupancy < 25);
+  const attention = [
+    s.absent_today > 0 && {
+      id: 'absent',
+      dot: 'bg-amber-500',
+      text:
+        s.absent_today === 1
+          ? "1 tenant hasn't scanned in today"
+          : `${s.absent_today} tenants haven't scanned in today`,
+      cta: 'Open attendance',
+      to: '/attendance',
     },
-    { 
-      name: 'Attendance', 
-      path: '/attendance', 
-      color: 'text-emerald-600 bg-emerald-50',
-      icon: <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12c0 1.268-.63 2.39-1.593 3.068a3.745 3.745 0 01-1.043 3.296 3.745 3.745 0 01-3.296 1.043A3.745 3.745 0 0112 21c-1.268 0-2.39-.63-3.068-1.593a3.746 3.746 0 01-3.296-1.043 3.745 3.745 0 01-1.043-3.296A3.745 3.745 0 013 12c0-1.268.63-2.39 1.593-3.068a3.745 3.745 0 011.043-3.296 3.746 3.746 0 013.296-1.043A3.746 3.746 0 0112 3c1.268 0 2.39.63 3.068 1.593a3.746 3.746 0 013.296 1.043 3.746 3.746 0 011.043 3.296A3.745 3.745 0 0121 12z" />
+    ...quiet.map((p) => ({
+      id: `quiet-${p.id}`,
+      dot: 'bg-brand',
+      text: `${p.name} is ${p.occupancy}% full, ${p.beds - p.residents} beds empty`,
+      cta: 'View property',
+      to: '/pgs',
+    })),
+    ...thin.map((p) => ({
+      id: `thin-${p.id}`,
+      dot: 'bg-brand',
+      text: `${p.name} has no tenants yet`,
+      cta: 'Add residents',
+      to: '/residents/new',
+    })),
+  ].filter(Boolean);
+
+  const maxMeal = Math.max(1, ...meals.map((m) => prediction?.[m.key] ?? 0));
+
+  const stats = [
+    { label: 'Residents', value: s.residents, hint: `${s.beds_free} beds free` },
+    { label: 'Occupancy', value: `${s.occupancy_rate}%`, hint: `${s.residents} of ${s.beds} beds` },
+    {
+      label: 'In the building',
+      value: s.present_now,
+      hint: `${s.entries_today} in, ${s.exits_today} out today`,
     },
-    { 
-      name: 'Add PG', 
-      path: '/pgs/new', 
-      color: 'text-violet-600 bg-violet-50',
-      icon: <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 12l8.954-8.955c.44-.439 1.152-.439 1.591 0L21.75 12M4.5 9.75v10.125c0 .621.504 1.125 1.125 1.125H9.75v-4.875c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21h4.125c.621 0 1.125-.504 1.125-1.125V9.75M8.25 21h8.25" />
-    },
-    { 
-      name: 'Billing', 
-      path: '/billing', 
-      color: 'text-amber-600 bg-amber-50',
-      icon: <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 18.75a60.07 60.07 0 0115.797 2.101c.727.198 1.453-.342 1.453-1.096V4.225c0-.754-.726-1.294-1.453-1.096A60.07 60.07 0 012.25 5.25m2.25 3h15m-15 4.5h15m-15 4.5h15" />
-    },
+    { label: 'Properties', value: s.properties, hint: `${s.rooms} rooms` },
   ];
 
   return (
-    <div className="space-y-8 animate-fade-up">
-      <div className="flex items-end justify-between">
+    <div className="space-y-8 pb-14">
+      <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
         <div>
-          <h1 className="text-2xl font-extrabold bg-gradient-to-r from-gray-900 to-gray-500 bg-clip-text text-transparent">
-            Dashboard
-          </h1>
-          <p className="text-sm text-gray-500 mt-1 font-medium">
-            Welcome back, {user?.first_name || user?.username}
+          <p className="text-[13px] text-gray-500">
+            {new Date().toLocaleDateString('en-IN', {
+              weekday: 'long',
+              day: 'numeric',
+              month: 'long',
+              year: 'numeric',
+            })}
           </p>
+          <h1 className="mt-1 text-[1.6rem] font-semibold leading-tight tracking-[-0.028em] text-gray-900">
+            {greeting}, {user?.first_name || user?.username}
+          </h1>
         </div>
-        <span className="text-sm font-medium text-gray-400 hidden sm:block bg-white px-4 py-1.5 rounded-full border border-gray-100 shadow-sm">
-          {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}
-        </span>
-      </div>
-
-      {['OWNER', 'MANAGER'].includes(user?.role) && (
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          {quickActions.map((a) => (
-            <Link key={a.name} to={a.path} className="card p-5 text-center group cursor-pointer block">
-              <div className={`w-12 h-12 rounded-xl ${a.color} flex items-center justify-center mx-auto mb-3 shadow-sm group-hover:scale-110 transition-transform duration-300`}>
-                <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-                  {a.icon}
-                </svg>
-              </div>
-              <span className="text-sm font-semibold text-gray-800">{a.name}</span>
+        <div className="flex flex-wrap gap-2">
+          {actions.map((a) => (
+            <Link
+              key={a.name}
+              to={a.path}
+              className={a.variant === 'primary' ? 'btn btn-primary' : 'btn btn-secondary'}
+            >
+              {a.name}
             </Link>
           ))}
         </div>
-      )}
+      </header>
 
-      {isChefOrManager && (
-        <div className="card overflow-hidden">
-          <div className="px-6 py-5 border-b border-gray-100 flex items-center justify-between bg-white">
-            <h2 className="text-base font-bold text-gray-900">Meal Prediction</h2>
-            <select
-              value={pgId}
-              onChange={(e) => setPgId(e.target.value)}
-              className="text-sm border border-gray-200 rounded-lg px-3 py-2 bg-gray-50 text-gray-700 font-medium hover:border-gray-300 focus:outline-none focus:ring-2 focus:ring-gray-900/10 focus:border-gray-900 transition-colors cursor-pointer"
-            >
-              <option value="">All PGs</option>
-              {pgs?.map(pg => <option key={pg.id} value={pg.id}>{pg.name}</option>)}
-            </select>
+      {/* Hairline strip, not four boxes: the numbers relate to each other,
+          so they share one row and one set of rules. */}
+      <div className="grid grid-cols-2 divide-y divide-gray-200 border-y border-gray-200 sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+        {stats.map((k) => (
+          <div key={k.label} className="px-4 py-4 sm:px-5">
+            <p className="text-[12.5px] text-gray-500">{k.label}</p>
+            <p className="mt-1 text-[1.7rem] font-semibold leading-none tracking-[-0.03em] text-gray-900 tnum">
+              {k.value}
+            </p>
+            <p className="mt-1.5 text-[12.5px] text-gray-500 tnum">{k.hint}</p>
           </div>
+        ))}
+      </div>
 
-          {prediction ? (
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 p-6 bg-gray-50/50">
-              <div className="p-6 text-center bg-white rounded-2xl border border-gray-100 shadow-sm hover:shadow-md transition-shadow">
-                <p className="text-xs font-bold text-orange-500 uppercase tracking-wider mb-3 flex items-center justify-center gap-1.5">
-                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M12 3v2.25m6.364.386l-1.591 1.591M21 12h-2.25m-.386 6.364l-1.591-1.591M12 18.75V21m-4.773-4.227l-1.591 1.591M5.25 12H3m4.227-4.773L5.636 5.636M15.75 12a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0z" /></svg>
-                  Breakfast
-                </p>
-                <p className="text-5xl font-black text-gray-900 tracking-tight">{prediction.breakfast_attendance}</p>
-                <p className="text-xs text-gray-500 mt-2 font-medium bg-orange-50 text-orange-700 py-1 px-3 rounded-full inline-block">Actual Count</p>
+      <div className="grid gap-8 lg:grid-cols-[1.35fr_1fr]">
+        <div className="space-y-8">
+          <Section
+            title="Needs attention"
+            action={
+              <span className="text-[12.5px] text-gray-500">
+                {attention.length === 0 ? 'All clear' : `${attention.length} open`}
+              </span>
+            }
+          >
+            {attention.length === 0 ? (
+              <p className="py-4 text-[13.5px] text-gray-500">
+                Everyone scheduled has checked in, and no property is sitting empty.
+              </p>
+            ) : (
+              <ul className="divide-y divide-gray-200">
+                {attention.map((a) => (
+                  <li key={a.id} className="flex items-center gap-3 py-3">
+                    <span className={`h-1.5 w-1.5 shrink-0 ${a.dot}`} aria-hidden="true" />
+                    <span className="min-w-0 flex-1 text-[13.5px] text-gray-900">{a.text}</span>
+                    <Link
+                      to={a.to}
+                      className="shrink-0 text-[12.5px] font-semibold text-brand hover:underline"
+                    >
+                      {a.cta}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Section>
+
+          <Section
+            title="Properties"
+            action={
+              user?.role === 'OWNER' ? (
+                <Link to="/pgs" className="text-[12.5px] font-semibold text-brand hover:underline">
+                  Manage
+                </Link>
+              ) : null
+            }
+          >
+            <ul className="divide-y divide-gray-200">
+              {s.property_stats.map((p) => (
+                <li key={p.id} className="flex items-center gap-4 py-3.5">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[13.5px] font-medium text-gray-900">{p.name}</p>
+                    <div className="mt-2 h-[3px] w-full max-w-[200px] bg-gray-200">
+                      <div
+                        className="h-full bg-brand transition-[width] duration-500 ease-out"
+                        style={{ width: `${Math.min(100, p.occupancy)}%` }}
+                      />
+                    </div>
+                  </div>
+                  <span className="text-[13px] text-gray-500 tnum">
+                    {p.residents}/{p.beds}
+                  </span>
+                  <span className="w-14 text-right text-[13.5px] font-semibold text-gray-900 tnum">
+                    {p.occupancy}%
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </Section>
+        </div>
+
+        <div className="space-y-8">
+          <Section
+            title="Today"
+            action={
+              <span className="text-[12.5px] text-gray-500 tnum">
+                {s.present_now} of {s.residents} inside
+              </span>
+            }
+          >
+            <ul className="divide-y divide-gray-200">
+              <li className="flex items-baseline justify-between py-3">
+                <span className="text-[13.5px] text-gray-600">Scanned in</span>
+                <span className="text-[15px] font-semibold text-gray-900 tnum">
+                  {s.entries_today}
+                </span>
+              </li>
+              <li className="flex items-baseline justify-between py-3">
+                <span className="text-[13.5px] text-gray-600">Scanned out</span>
+                <span className="text-[15px] font-semibold text-gray-900 tnum">
+                  {s.exits_today}
+                </span>
+              </li>
+              <li className="flex items-baseline justify-between py-3">
+                <span className="text-[13.5px] text-gray-600">Not yet seen today</span>
+                <span className="text-[15px] font-semibold text-gray-900 tnum">
+                  {s.absent_today}
+                </span>
+              </li>
+            </ul>
+          </Section>
+
+          <Section
+            title="Recent scans"
+            action={
+              <Link
+                to="/attendance"
+                className="text-[12.5px] font-semibold text-brand hover:underline"
+              >
+                All activity
+              </Link>
+            }
+          >
+            {s.recent.length === 0 ? (
+              <p className="py-4 text-[13.5px] text-gray-500">No scans recorded yet today.</p>
+            ) : (
+              <ul className="divide-y divide-gray-200">
+                {s.recent.map((a) => (
+                  <li key={a.id} className="flex items-center gap-3 py-2.5">
+                    <span
+                      className={`w-9 shrink-0 text-[12px] font-semibold ${
+                        a.type === 'ENTRY' ? 'text-brand' : 'text-gray-500'
+                      }`}
+                    >
+                      {a.type === 'ENTRY' ? 'In' : 'Out'}
+                    </span>
+                    <span className="min-w-0 flex-1 truncate text-[13.5px] text-gray-900">
+                      {a.name}
+                    </span>
+                    <span className="shrink-0 text-[12.5px] text-gray-500">
+                      {a.room ? `Room ${a.room}` : 'Unassigned'}
+                    </span>
+                    <span className="w-10 shrink-0 text-right text-[12.5px] text-gray-500 tnum">
+                      {a.time}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Section>
+
+          {hasPremium ? (
+            <Section title="Meal forecast" action={<span className="text-[12.5px] text-gray-500">Today</span>}>
+              <div className="pt-3">
+                <select
+                  value={pgId}
+                  onChange={(e) => setPgId(e.target.value)}
+                  aria-label="Filter forecast by property"
+                  className="w-full cursor-pointer rounded-md border border-gray-300 bg-white px-3 py-2 text-[13px] font-medium text-gray-700 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
+                >
+                  <option value="">All properties</option>
+                  {pgs?.map((pg) => (
+                    <option key={pg.id} value={pg.id}>
+                      {pg.name}
+                    </option>
+                  ))}
+                </select>
+
+                <ul className="mt-3 divide-y divide-gray-200 border-t border-gray-200">
+                  {meals.map((m) => {
+                    const v = prediction?.[m.key] ?? 0;
+                    return (
+                      <li key={m.key} className="flex items-center gap-4 py-3">
+                        <span className="w-24 shrink-0 text-[13.5px] text-gray-600">
+                          {m.label}
+                          <span className="ml-1.5 text-[11.5px] text-gray-500">{m.tag}</span>
+                        </span>
+                        <span className="h-[3px] flex-1 bg-gray-200">
+                          <span
+                            className="block h-full bg-brand transition-[width] duration-500 ease-out"
+                            style={{ width: `${Math.round((v / maxMeal) * 100)}%` }}
+                          />
+                        </span>
+                        <span className="w-10 shrink-0 text-right text-[14px] font-semibold text-gray-900 tnum">
+                          {v}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
               </div>
-              <div className="p-6 text-center bg-white rounded-2xl border border-gray-100 shadow-sm hover:shadow-md transition-shadow">
-                <p className="text-xs font-bold text-sky-500 uppercase tracking-wider mb-3 flex items-center justify-center gap-1.5">
-                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M12 3v2.25m6.364.386l-1.591 1.591M21 12h-2.25m-.386 6.364l-1.591-1.591M12 18.75V21m-4.773-4.227l-1.591 1.591M5.25 12H3m4.227-4.773L5.636 5.636M15.75 12a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0z" /></svg>
-                  Lunch
-                </p>
-                <p className="text-5xl font-black text-gray-900 tracking-tight">{prediction.predicted_lunch}</p>
-                <p className="text-xs text-gray-500 mt-2 font-medium bg-sky-50 text-sky-700 py-1 px-3 rounded-full inline-block">Predicted (90%)</p>
-              </div>
-              <div className="p-6 text-center bg-white rounded-2xl border border-gray-100 shadow-sm hover:shadow-md transition-shadow">
-                <p className="text-xs font-bold text-indigo-500 uppercase tracking-wider mb-3 flex items-center justify-center gap-1.5">
-                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M21.752 15.002A9.718 9.718 0 0118 15.75c-5.385 0-9.75-4.365-9.75-9.75 0-1.33.266-2.597.748-3.752A9.753 9.753 0 003 11.25C3 16.635 7.365 21 12.75 21a9.753 9.753 0 009.002-5.998z" /></svg>
-                  Dinner
-                </p>
-                <p className="text-5xl font-black text-gray-900 tracking-tight">{prediction.predicted_dinner}</p>
-                <p className="text-xs text-gray-500 mt-2 font-medium bg-indigo-50 text-indigo-700 py-1 px-3 rounded-full inline-block">Predicted (80%)</p>
-              </div>
-            </div>
+            </Section>
           ) : (
-            <div className="p-12 text-center flex flex-col items-center justify-center">
-              <div className="w-16 h-16 bg-gray-50 rounded-full flex items-center justify-center mb-4">
-                <svg className="w-8 h-8 text-gray-300" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
-                </svg>
-              </div>
-              <p className="text-sm font-medium text-gray-500">Select a PG from the dropdown to view meal predictions</p>
-            </div>
+            /* One line, no padlock card. A full-width upgrade panel was the
+               loudest thing on the screen for anyone not on Premium, which
+               is backwards: the free work should be what they see. */
+            <p className="border-t border-gray-200 pt-4 text-[13px] leading-relaxed text-gray-500">
+              Meal forecasts, reports and CSV exports live on the{' '}
+              <Link to="/billing" className="font-semibold text-brand hover:underline">
+                Premium plan
+              </Link>
+              . Everything above stays free.
+            </p>
           )}
         </div>
-      )}
+      </div>
     </div>
   );
 };

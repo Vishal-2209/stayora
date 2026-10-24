@@ -4,6 +4,7 @@ import api from '../../services/api';
 import { useState } from 'react';
 import toast from 'react-hot-toast';
 import ConfirmModal from '../../components/ConfirmModal';
+import PageHeader from '../../components/PageHeader';
 import ResidentForm from './ResidentForm';
 
 const ResidentList = () => {
@@ -89,40 +90,102 @@ const ResidentList = () => {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h1 className="text-xl font-bold text-gray-900">Resident Management</h1>
-        <button onClick={handleCreate} className="px-3 py-1.5 bg-gray-900 text-white text-sm font-medium rounded-md hover:bg-gray-800 transition">+ Add Resident</button>
-      </div>
+      <PageHeader
+        title="Residents"
+        count={residents?.length}
+        subtitle="Everyone currently living across your properties."
+        action={
+          <button onClick={handleCreate} className="btn btn-primary btn-stack">
+            + Add Resident
+          </button>
+        }
+      />
 
       <div className="card p-3 flex flex-col sm:flex-row items-start sm:items-center gap-3">
         <div className="relative flex-1 w-full max-w-sm">
-          <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" /></svg>
+          <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" /></svg>
           <input type="text" placeholder="Search by name or phone..." className="w-full pl-9 pr-3 py-1.5 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-1 focus:ring-gray-900 focus:border-gray-900 transition" value={search} onChange={(e) => setSearch(e.target.value)} />
         </div>
         {selectedIds.length > 0 && (
-          <button onClick={handleBulkDelete} className="px-3 py-1.5 text-sm font-medium text-red-700 bg-red-50 border border-red-200 rounded-md hover:bg-red-100 transition">Delete ({selectedIds.length})</button>
+          <button onClick={handleBulkDelete} className="btn btn-danger">Delete ({selectedIds.length})</button>
         )}
       </div>
 
-      <div className="card overflow-hidden">
+      {/*
+        Two renderings of the same rows, not one squeezed table.
+        Six columns of resident data do not fit a 288px content area: the
+        name wrapped mid-word, the phone number clipped at the card edge and
+        Room/Status/Actions were simply off-screen. Rather than shrink the
+        type or make people drag a table sideways, below `sm` each row becomes
+        a stack that carries the same information in reading order.
+      */}
+      <ul className="card divide-y divide-gray-200 overflow-hidden sm:hidden">
+        {residents?.length === 0 ? (
+          <li className="px-4 py-12 text-center text-[13.5px] text-gray-500">No residents found.</li>
+        ) : (
+          residents?.map((r) => (
+            <li key={r.id} className="flex items-start gap-3 bg-white px-4 py-3.5">
+              <input
+                type="checkbox"
+                checked={selectedIds.includes(r.id)}
+                onChange={() => handleSelectOne(r.id)}
+                aria-label={`Select ${r.name}`}
+                className="mt-2 h-4 w-4 shrink-0 rounded border-gray-300"
+              />
+              <div className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-gray-900 text-[11.5px] font-semibold text-white">
+                {r.name.charAt(0).toUpperCase()}
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="truncate text-[14px] font-semibold leading-tight text-gray-900">
+                      {r.name}
+                    </p>
+                    <p className="mt-1 truncate text-[13px] leading-tight text-gray-600 tnum">
+                      {r.phone}
+                    </p>
+                    <p className="mt-1 truncate text-[12.5px] leading-tight text-gray-500">
+                      {r.room_details?.pg?.name || 'No property'}
+                      {r.room_details?.room_number ? ` · Room ${r.room_details.room_number}` : ''}
+                    </p>
+                  </div>
+                  <span
+                    className={`mt-0.5 shrink-0 rounded px-1.5 py-0.5 text-[11px] font-semibold ${
+                      r.status === 'ACTIVE' ? 'bg-emerald-50 text-emerald-700' : 'bg-gray-100 text-gray-600'
+                    }`}
+                  >
+                    {r.status === 'ACTIVE' ? 'Active' : r.status.toLowerCase()}
+                  </span>
+                </div>
+                <div className="mt-2.5 flex gap-1.5">
+                  <button onClick={() => handleEdit(r.id)} className="btn btn-xs btn-quiet">Edit</button>
+                  <button onClick={() => handleDeleteOne(r.id)} className="btn btn-xs btn-danger">Delete</button>
+                </div>
+              </div>
+            </li>
+          ))
+        )}
+      </ul>
+
+      <div className="card overflow-hidden hidden sm:block">
         <table className="min-w-full text-sm">
           <thead><tr className="border-b border-gray-100">
             <th className="px-4 py-3 w-10"><input type="checkbox" checked={isAllSelected} onChange={handleSelectAll} className="rounded border-gray-300" /></th>
-            <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wide">Resident</th>
-            <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wide">Contact</th>
-            <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wide">Room</th>
-            <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wide">Status</th>
-            <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wide">Actions</th>
+            <th className="px-4 py-3 text-left text-xs font-medium text-gray-500">Resident</th>
+            <th className="px-4 py-3 text-left text-xs font-medium text-gray-500">Contact</th>
+            <th className="px-4 py-3 text-left text-xs font-medium text-gray-500">Room</th>
+            <th className="px-4 py-3 text-left text-xs font-medium text-gray-500">Status</th>
+            <th className="px-4 py-3 text-right text-xs font-medium text-gray-500">Actions</th>
           </tr></thead>
           <tbody className="divide-y divide-gray-50">
             {residents?.length === 0 ? (
-              <tr><td colSpan={6} className="px-4 py-12 text-center text-sm text-gray-400">No residents found.</td></tr>
+              <tr><td colSpan={6} className="px-4 py-12 text-center text-sm text-gray-500">No residents found.</td></tr>
             ) : residents?.map(r => (
               <tr key={r.id} className="hover:bg-gray-50 transition">
                 <td className="px-4 py-3"><input type="checkbox" checked={selectedIds.includes(r.id)} onChange={() => handleSelectOne(r.id)} className="rounded border-gray-300" /></td>
                 <td className="px-4 py-3">
                   <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded bg-gray-100 flex items-center justify-center text-xs font-semibold text-gray-600">{r.name.charAt(0).toUpperCase()}</div>
+                    <div className="w-8 h-8 rounded-full bg-gray-900 flex items-center justify-center text-xs font-semibold text-white">{r.name.charAt(0).toUpperCase()}</div>
                     <span className="font-medium text-gray-900">{r.name}</span>
                   </div>
                 </td>
@@ -133,8 +196,8 @@ const ResidentList = () => {
                 </td>
                 <td className="px-4 py-3"><span className={`px-2 py-0.5 text-xs font-medium rounded ${r.status === 'ACTIVE' ? 'bg-emerald-50 text-emerald-700' : 'bg-gray-100 text-gray-600'}`}>{r.status}</span></td>
                 <td className="px-4 py-3 text-right space-x-2">
-                  <button onClick={() => handleEdit(r.id)} className="px-3 py-1.5 bg-indigo-50 text-indigo-600 hover:bg-indigo-100 hover:text-indigo-900 rounded-md text-xs font-semibold transition-colors">Edit</button>
-                  <button onClick={() => handleDeleteOne(r.id)} className="px-3 py-1.5 bg-red-50 text-red-600 hover:bg-red-100 hover:text-red-900 rounded-md text-xs font-semibold transition-colors">Delete</button>
+                  <button onClick={() => handleEdit(r.id)} className="btn btn-xs btn-quiet">Edit</button>
+                  <button onClick={() => handleDeleteOne(r.id)} className="btn btn-xs btn-danger">Delete</button>
                 </td>
               </tr>
             ))}

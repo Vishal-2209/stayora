@@ -55,7 +55,7 @@ const InventoryList = () => {
         <div className="flex flex-wrap gap-2">
           <Link to="/inventory/dashboard" className="bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700 whitespace-nowrap text-sm font-medium transition">Dashboard</Link>
           <Link to="/inventory/rules" className="bg-gray-600 text-white px-4 py-2 rounded-md hover:bg-gray-700 whitespace-nowrap text-sm font-medium transition">Consumption Rules</Link>
-          <button onClick={handleCreate} className="bg-indigo-600 text-white px-4 py-2 rounded-md hover:bg-indigo-700 whitespace-nowrap text-sm font-medium transition">+ Add Item</button>
+          <button onClick={handleCreate} className="btn btn-primary whitespace-nowrap">+ Add Item</button>
         </div>
       </div>
       <div className="bg-white shadow rounded-lg overflow-hidden">
@@ -63,16 +63,16 @@ const InventoryList = () => {
           <table className="min-w-full divide-y divide-gray-200">
           <thead className="bg-gray-50">
             <tr>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Item Name</th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Current Stock</th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Unit</th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Min Stock</th>
-              <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase">Actions</th>
+              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500">Item Name</th>
+              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500">Current Stock</th>
+              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500">Unit</th>
+              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500">Min Stock</th>
+              <th className="px-6 py-3 text-right text-xs font-medium text-gray-500">Actions</th>
             </tr>
           </thead>
           <tbody className="bg-white divide-y divide-gray-200">
             {items?.length === 0 ? (
-              <tr><td colSpan={5} className="px-6 py-12 text-center text-sm text-gray-400">No inventory items found.</td></tr>
+              <tr><td colSpan={5} className="px-6 py-12 text-center text-sm text-gray-500">No inventory items found.</td></tr>
             ) : items?.map(item => (
               <tr key={item.id} className={item.current_stock < item.minimum_stock ? 'bg-red-50' : 'hover:bg-gray-50 transition'}>
                 <td className="px-6 py-4 whitespace-nowrap font-medium text-gray-900">{item.name}</td>
@@ -80,8 +80,8 @@ const InventoryList = () => {
                 <td className="px-6 py-4 whitespace-nowrap text-gray-500">{item.unit}</td>
                 <td className="px-6 py-4 whitespace-nowrap text-gray-500">{item.minimum_stock}</td>
                 <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium space-x-2">
-                  <button onClick={() => handleEdit(item.id)} className="px-3 py-1.5 bg-indigo-50 text-indigo-600 hover:bg-indigo-100 hover:text-indigo-900 rounded-md text-xs font-semibold transition-colors">Edit</button>
-                  <button onClick={() => handleDeleteOne(item.id)} className="px-3 py-1.5 bg-red-50 text-red-600 hover:bg-red-100 hover:text-red-900 rounded-md text-xs font-semibold transition-colors">Delete</button>
+                  <button onClick={() => handleEdit(item.id)} className="btn btn-xs btn-quiet">Edit</button>
+                  <button onClick={() => handleDeleteOne(item.id)} className="btn btn-xs btn-danger">Delete</button>
                 </td>
               </tr>
             ))}

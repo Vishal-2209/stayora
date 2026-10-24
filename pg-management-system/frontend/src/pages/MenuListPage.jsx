@@ -34,8 +34,8 @@ const MEAL_TYPES = [
   { 
     value: 'DINNER', 
     label: 'Dinner', 
-    color: 'bg-indigo-50 text-indigo-700 border-indigo-200',
-    iconColor: 'text-indigo-500',
+    color: 'bg-brand-50 text-brand-700 border-brand-200',
+    iconColor: 'text-brand-500',
     icon: <path strokeLinecap="round" strokeLinejoin="round" d="M21.752 15.002A9.718 9.718 0 0118 15.75c-5.385 0-9.75-4.365-9.75-9.75 0-1.33.266-2.597.748-3.752A9.753 9.753 0 003 11.25C3 16.635 7.365 21 12.75 21a9.753 9.753 0 009.002-5.998z" />
   }
 ];
@@ -114,7 +114,7 @@ const MenuListPage = () => {
         {isWriteAllowed && (
           <button
             onClick={() => handleCreate()}
-            className="bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold px-4 py-2 rounded-lg shadow-sm transition duration-150 ease-in-out flex items-center"
+            className="bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold px-4 py-2 rounded-lg shadow-sm transition duration-150 ease-in-out flex items-center"
           >
             <svg className="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v16m8-8H4" />
@@ -125,13 +125,13 @@ const MenuListPage = () => {
       </div>
 
       <div className="card p-5 max-w-md">
-        <label className="block text-xs font-bold text-gray-700 uppercase tracking-wide mb-2">Select PG Accommodation</label>
+        <label className="block text-xs font-bold text-gray-700 mb-2">Select Property</label>
         <select
           value={selectedPg}
           onChange={(e) => setSelectedPg(e.target.value)}
-          className="w-full bg-gray-50 border border-gray-200 text-gray-900 text-sm font-medium rounded-lg focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 p-2.5 transition-colors cursor-pointer"
+          className="w-full bg-white border border-gray-200 text-gray-900 text-sm font-medium rounded-lg focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 p-2.5 transition-colors cursor-pointer"
         >
-          <option value="" disabled>-- Select PG --</option>
+          <option value="" disabled>-- Select Property --</option>
           {pgs?.map(pg => (
             <option key={pg.id} value={pg.id}>{pg.name}</option>
           ))}
@@ -141,14 +141,14 @@ const MenuListPage = () => {
       {selectedPg ? (
         isLoading ? (
           <div className="flex justify-center items-center py-20">
-            <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-indigo-600"></div>
+            <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-brand-600"></div>
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
             {DAYS_OF_WEEK.map((day) => (
               <div
                 key={day.value}
-                className="bg-white rounded-2xl shadow-sm border border-gray-100 p-0 flex flex-col hover:shadow-md transition-shadow duration-300 overflow-hidden"
+                className="bg-white rounded-lg shadow-sm border border-gray-100 p-0 flex flex-col hover:shadow-md transition-shadow duration-300 overflow-hidden"
               >
                 <div className="bg-gray-50/80 px-5 py-3 border-b border-gray-100 flex items-center justify-between">
                   <h3 className="text-base font-bold text-gray-900">{day.label}</h3>
@@ -167,7 +167,7 @@ const MenuListPage = () => {
                             <svg className={`w-4 h-4 ${meal.iconColor}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                               {meal.icon}
                             </svg>
-                            <span className="text-xs font-bold text-gray-800 uppercase tracking-wide">
+                            <span className="text-xs font-bold text-gray-800">
                               {meal.label}
                             </span>
                           </div>
@@ -177,14 +177,14 @@ const MenuListPage = () => {
                               <div className="flex items-center gap-2">
                                 <button
                                   onClick={() => handleEdit(menu.id)}
-                                  className="text-gray-400 hover:text-indigo-600 transition-colors p-1"
+                                  className="text-gray-500 hover:text-brand-600 transition-colors p-1"
                                   title="Edit Menu"
                                 >
                                   <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L6.832 19.82a4.5 4.5 0 01-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 011.13-1.897L16.863 4.487zm0 0L19.5 7.125" /></svg>
                                 </button>
                                 <button
                                   onClick={() => handleDelete(menu.id)}
-                                  className="text-gray-400 hover:text-red-600 transition-colors p-1"
+                                  className="text-gray-500 hover:text-red-600 transition-colors p-1"
                                   title="Delete Menu"
                                 >
                                   <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" /></svg>
@@ -195,7 +195,7 @@ const MenuListPage = () => {
                             isWriteAllowed && (
                               <button
                                 onClick={() => handleCreate(day.value, meal.value)}
-                                className="text-gray-400 hover:text-indigo-600 transition-colors bg-gray-50 hover:bg-indigo-50 p-1.5 rounded-md"
+                                className="text-gray-500 hover:text-brand-600 transition-colors bg-gray-50 hover:bg-brand-50 p-1.5 rounded-md"
                                 title="Add Menu"
                               >
                                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
@@ -216,8 +216,8 @@ const MenuListPage = () => {
                             ))}
                           </div>
                         ) : (
-                          <div className="flex items-center gap-2 mt-0.5 py-1.5 px-3 rounded-md bg-gray-50 border border-gray-200 border-dashed">
-                            <span className="text-[11px] text-gray-400 font-medium tracking-wide uppercase">No items</span>
+                          <div className="flex items-center gap-2 mt-0.5 py-1.5 px-3 rounded-md bg-white border border-gray-200 border-dashed">
+                            <span className="text-[11px] text-gray-500 font-medium">No items</span>
                           </div>
                         )}
                       </div>
@@ -230,7 +230,7 @@ const MenuListPage = () => {
         )
       ) : (
         <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 text-amber-800 text-sm">
-          Please select a PG from the selector above to manage menus.
+          Please select a property from the selector above to manage menus.
         </div>
       )}
       

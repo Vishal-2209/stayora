@@ -5,7 +5,7 @@ import toast from 'react-hot-toast';
 import api from '../../services/api';
 import Modal from '../../components/Modal';
 
-const inputClass = "w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-gray-50 focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 transition";
+const inputClass = "w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-gray-50 focus:outline-none focus:ring-1 focus:ring-brand-500 focus:border-brand-500 transition";
 
 const InventoryForm = ({ isOpen, onClose, itemId }) => {
   const isEdit = !!itemId;
@@ -54,7 +54,7 @@ const InventoryForm = ({ isOpen, onClose, itemId }) => {
     >
       {isEdit && isLoading ? (
         <div className="flex justify-center items-center py-12">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600"></div>
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-brand-600"></div>
         </div>
       ) : (
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
@@ -77,8 +77,8 @@ const InventoryForm = ({ isOpen, onClose, itemId }) => {
             </div>
           </div>
           <div className="flex justify-end gap-3 pt-5 border-t border-gray-100">
-            <button type="button" onClick={onClose} className="px-5 py-2.5 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition" disabled={mutation.isPending}>Cancel</button>
-            <button type="submit" disabled={mutation.isPending} className="px-5 py-2.5 bg-indigo-600 text-white rounded-lg text-sm font-semibold shadow-sm hover:bg-indigo-700 disabled:opacity-50 transition">
+            <button type="button" onClick={onClose} className="btn btn-secondary" disabled={mutation.isPending}>Cancel</button>
+            <button type="submit" disabled={mutation.isPending} className="btn btn-primary">
               {mutation.isPending ? 'Saving...' : isEdit ? 'Update Item' : 'Add Item'}
             </button>
           </div>

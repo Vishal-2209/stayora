@@ -21,6 +21,7 @@ import MenuListPage from './pages/MenuListPage';
 import BillingPage from './pages/BillingPage';
 import StaffList from './pages/staff/StaffList';
 import ProtectedRoute from './routes/ProtectedRoute';
+import PlanRoute from './routes/PlanRoute';
 
 function App() {
   return (
@@ -68,18 +69,53 @@ function App() {
             
             <Route element={<ProtectedRoute allowedRoles={['OWNER', 'CHEF', 'MANAGER']} />}>
               <Route path="/chef-dashboard" element={<ChefDashboard />} />
-              <Route path="/menus" element={<MenuListPage />} />
+              <Route
+                path="/menus"
+                element={
+                  <PlanRoute minPlan="STANDARD" feature="Menu">
+                    <MenuListPage />
+                  </PlanRoute>
+                }
+              />
             </Route>
 
 
             <Route element={<ProtectedRoute allowedRoles={['OWNER', 'CHEF']} />}>
-              <Route path="/inventory" element={<InventoryList />} />
-              <Route path="/inventory/dashboard" element={<InventoryDashboard />} />
-              <Route path="/inventory/rules" element={<ConsumptionRules />} />
+              <Route
+                path="/inventory"
+                element={
+                  <PlanRoute minPlan="STANDARD" feature="Inventory">
+                    <InventoryList />
+                  </PlanRoute>
+                }
+              />
+              <Route
+                path="/inventory/dashboard"
+                element={
+                  <PlanRoute minPlan="STANDARD" feature="Inventory">
+                    <InventoryDashboard />
+                  </PlanRoute>
+                }
+              />
+              <Route
+                path="/inventory/rules"
+                element={
+                  <PlanRoute minPlan="STANDARD" feature="Consumption rules">
+                    <ConsumptionRules />
+                  </PlanRoute>
+                }
+              />
             </Route>
 
             <Route element={<ProtectedRoute allowedRoles={['OWNER']} />}>
-              <Route path="/analytics" element={<AnalyticsPage />} />
+              <Route
+                path="/analytics"
+                element={
+                  <PlanRoute minPlan="PREMIUM" feature="Analytics">
+                    <AnalyticsPage />
+                  </PlanRoute>
+                }
+              />
             </Route>
           </Route>
         </Route>

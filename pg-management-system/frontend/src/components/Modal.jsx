@@ -29,7 +29,7 @@ const Modal = ({ isOpen, onClose, title, subtitle, children }) => {
         onClick={onClose}
         aria-hidden="true"
       />
-      <div className="relative bg-white rounded-2xl shadow-xl w-full max-w-2xl max-h-[90vh] flex flex-col animate-fade-up overflow-hidden">
+      <div className="relative bg-white rounded-lg shadow-xl w-full max-w-2xl max-h-[90vh] flex flex-col animate-fade-up overflow-hidden">
         <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between shrink-0 bg-gray-50/50">
           <div>
             <h3 className="text-xl font-bold text-gray-900">{title}</h3>
@@ -37,7 +37,7 @@ const Modal = ({ isOpen, onClose, title, subtitle, children }) => {
           </div>
           <button
             onClick={onClose}
-            className="text-gray-400 hover:text-gray-700 hover:bg-gray-200 p-2 rounded-full transition-colors"
+            className="text-gray-500 hover:text-gray-700 hover:bg-gray-200 p-2 rounded-full transition-colors"
           >
             <span className="sr-only">Close</span>
             <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">

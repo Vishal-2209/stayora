@@ -20,6 +20,7 @@ from django.conf import settings
 from django.conf.urls.static import static
 
 from attendance.views import face_recognition_scan
+from billing.views import create_order, verify_payment
 from django.http import HttpResponse
 
 def health_check(request):
@@ -36,6 +37,11 @@ urlpatterns = [
     path('api/inventory/', include('inventory.urls')),
     path('api/billing/', include('billing.urls')),
     path('api/face-recognition/scan/', face_recognition_scan, name='face-recognition-scan'),
+
+    # Razorpay Standard Checkout: canonical paths (same handlers as the
+    # billing-prefixed ones above, kept for parity with the integration guide).
+    path('api/create-order/', create_order, name='api-create-order'),
+    path('api/verify-payment/', verify_payment, name='api-verify-payment'),
 ]
 
 if settings.DEBUG:

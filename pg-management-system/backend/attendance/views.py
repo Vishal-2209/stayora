@@ -12,6 +12,8 @@ from residents.serializers import ResidentSerializer
 from .models import Attendance, FaceScanLog
 from .serializers import AttendanceSerializer
 from core.permissions import IsOwnerOrManager
+from core.plan import can_use
+from core.exceptions import PaymentRequired
 from analytics_app.models import MealAnalyticsLog
 from inventory.models import ConsumptionRule
 from meals.models import Meal
@@ -21,7 +23,15 @@ class AttendanceViewSet(viewsets.ReadOnlyModelViewSet):
     permission_classes = [IsAuthenticated, IsOwnerOrManager]
 
     def get_queryset(self):
-        queryset = Attendance.objects.select_related('resident', 'resident__room', 'resident__room__pg').order_by('-timestamp')
+        # prefetch 'images' because ResidentSerializer serialises the reverse
+        # relation: without it every row fires its own query (674 rows = 674
+        # extra queries, which is what made this endpoint time out).
+        queryset = (
+            Attendance.objects
+            .select_related('resident', 'resident__room', 'resident__room__pg')
+            .prefetch_related('resident__images')
+            .order_by('-timestamp')
+        )
         if self.request.user.role == 'OWNER':
             return queryset.filter(resident__room__pg__owner=self.request.user)
         return queryset.filter(resident__room__pg_id=self.request.user.pg_id)
@@ -41,6 +51,12 @@ def recognize_face(request):
         from pgs.models import PG
         if not PG.objects.filter(id=pg_id, owner=request.user).exists():
             return Response({"error": "PG not found or access denied"}, status=status.HTTP_403_FORBIDDEN)
+
+    # Biometric scanning is a Premium feature. Checked after the property is
+    # resolved so the answer is about the real property, never a guessed id.
+    if not can_use(request.user, 'PREMIUM', pg_id):
+        raise PaymentRequired()
+
     image_file = request.FILES.get('image')
     
     if not pg_id or not image_file:

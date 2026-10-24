@@ -16,7 +16,7 @@ function dataURLtoBlob(dataurl) {
     return new Blob([u8arr], {type:mime});
 }
 
-const inputClass = "w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-gray-50 focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 transition";
+const inputClass = "w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-gray-50 focus:outline-none focus:ring-1 focus:ring-brand-500 focus:border-brand-500 transition";
 
 const ResidentForm = ({ isOpen, onClose, residentId }) => {
   const isEdit = !!residentId;
@@ -136,7 +136,7 @@ const ResidentForm = ({ isOpen, onClose, residentId }) => {
     >
       {isEdit && isLoading ? (
         <div className="flex justify-center items-center py-12">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600"></div>
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-brand-600"></div>
         </div>
       ) : (
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
@@ -144,7 +144,7 @@ const ResidentForm = ({ isOpen, onClose, residentId }) => {
             
             {/* Live Capture */}
             <div className="md:col-span-2">
-              <p className="text-xs font-semibold text-gray-700 uppercase tracking-wide mb-3">Live Face Capture (Required for Attendance)</p>
+              <p className="text-xs font-semibold text-gray-700 mb-3">Live Face Capture (Required for Attendance)</p>
               <div className="flex flex-col items-center bg-gray-50 p-4 rounded-lg border border-gray-200">
                 {!imageSrc ? (
                   <>
@@ -155,7 +155,7 @@ const ResidentForm = ({ isOpen, onClose, residentId }) => {
                       className="rounded-md shadow-sm mb-4"
                       videoConstraints={{ facingMode: "user" }}
                     />
-                    <button type="button" onClick={capture} className="bg-indigo-600 text-white px-4 py-2 text-sm font-semibold rounded-md hover:bg-indigo-700 shadow-sm transition">
+                    <button type="button" onClick={capture} className="btn btn-primary">
                       Capture Face
                     </button>
                   </>
@@ -172,7 +172,7 @@ const ResidentForm = ({ isOpen, onClose, residentId }) => {
             </div>
 
             {/* Basic Info */}
-            <div className="md:col-span-2 mt-2"><p className="text-xs font-semibold text-gray-700 uppercase tracking-wide mb-3">Basic Details</p></div>
+            <div className="md:col-span-2 mt-2"><p className="text-xs font-semibold text-gray-700 mb-3">Basic Details</p></div>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Full Name</label>
               <input {...register('name')} required className={inputClass} placeholder="John Doe" />
@@ -201,7 +201,7 @@ const ResidentForm = ({ isOpen, onClose, residentId }) => {
             </div>
 
             {/* Emergency Contact */}
-            <div className="md:col-span-2 mt-4"><p className="text-xs font-semibold text-gray-700 uppercase tracking-wide mb-3">Emergency Contact</p></div>
+            <div className="md:col-span-2 mt-4"><p className="text-xs font-semibold text-gray-700 mb-3">Emergency Contact</p></div>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Contact Name</label>
               <input {...register('emergency_contact_name')} className={inputClass} placeholder="Jane Doe" />
@@ -212,7 +212,7 @@ const ResidentForm = ({ isOpen, onClose, residentId }) => {
             </div>
 
             {/* ID Proof */}
-            <div className="md:col-span-2 mt-4"><p className="text-xs font-semibold text-gray-700 uppercase tracking-wide mb-3">ID Proof</p></div>
+            <div className="md:col-span-2 mt-4"><p className="text-xs font-semibold text-gray-700 mb-3">ID Proof</p></div>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">ID Type</label>
               <input {...register('id_proof_type')} placeholder="e.g., Aadhar, PAN, Passport" className={inputClass} />
@@ -223,11 +223,11 @@ const ResidentForm = ({ isOpen, onClose, residentId }) => {
             </div>
 
             {/* Placement & Status */}
-            <div className="md:col-span-2 mt-4"><p className="text-xs font-semibold text-gray-700 uppercase tracking-wide mb-3">Placement</p></div>
+            <div className="md:col-span-2 mt-4"><p className="text-xs font-semibold text-gray-700 mb-3">Placement</p></div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">PG</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Property</label>
               <select value={selectedPg} onChange={(e) => setSelectedPg(e.target.value)} required className={inputClass}>
-                <option value="">Select PG</option>
+                <option value="">Select Property</option>
                 {pgs?.map(pg => <option key={pg.id} value={pg.id}>{pg.name}</option>)}
               </select>
             </div>
@@ -249,8 +249,8 @@ const ResidentForm = ({ isOpen, onClose, residentId }) => {
           </div>
 
           <div className="flex justify-end gap-3 pt-5 border-t border-gray-100">
-            <button type="button" onClick={onClose} className="px-5 py-2.5 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition" disabled={mutation.isPending}>Cancel</button>
-            <button type="submit" disabled={mutation.isPending} className="px-5 py-2.5 bg-indigo-600 text-white rounded-lg text-sm font-semibold shadow-sm hover:bg-indigo-700 disabled:opacity-50 transition">
+            <button type="button" onClick={onClose} className="btn btn-secondary" disabled={mutation.isPending}>Cancel</button>
+            <button type="submit" disabled={mutation.isPending} className="btn btn-primary">
               {mutation.isPending ? 'Processing...' : isEdit ? 'Update Resident' : 'Save Resident'}
             </button>
           </div>

@@ -87,7 +87,7 @@ const ConsumptionRules = () => {
             </div>
           </div>
           <div className="self-end mt-2">
-             <button type="submit" disabled={addMutation.isPending} className="bg-indigo-600 text-white px-4 py-2 rounded-md hover:bg-indigo-700 disabled:bg-indigo-400">
+             <button type="submit" disabled={addMutation.isPending} className="btn btn-primary">
                {addMutation.isPending ? 'Adding...' : 'Add Rule'}
              </button>
           </div>
@@ -100,10 +100,10 @@ const ConsumptionRules = () => {
           <table className="min-w-full divide-y divide-gray-200">
             <thead className="bg-gray-50">
               <tr>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Meal</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Ingredient</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Qty / Person</th>
-                <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase">Actions</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500">Meal</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500">Ingredient</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500">Qty / Person</th>
+                <th className="px-6 py-3 text-right text-xs font-medium text-gray-500">Actions</th>
               </tr>
             </thead>
             <tbody className="bg-white divide-y divide-gray-200">

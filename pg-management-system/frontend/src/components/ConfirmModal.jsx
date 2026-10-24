@@ -10,8 +10,8 @@ const ConfirmModal = ({ isOpen, title, message, onConfirm, onCancel, confirmText
           <h3 className="text-base font-semibold text-gray-900 mb-1">{title}</h3>
           <p className="text-sm text-gray-600 leading-relaxed">{message}</p>
         </div>
-        <div className="flex justify-end gap-2 px-5 py-3 bg-gray-50 border-t border-gray-200 rounded-b-lg">
-          <button onClick={onCancel} className="px-3.5 py-1.5 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 transition">
+        <div className="flex justify-end gap-2 px-5 py-3 bg-white border-t border-gray-200 rounded-b-lg">
+          <button onClick={onCancel} className="btn btn-secondary">
             {cancelText}
           </button>
           <button

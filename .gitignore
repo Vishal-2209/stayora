@@ -6,3 +6,12 @@ node_modules/
 __pycache__/
 *.pyc
 .DS_Store
+
+# Payment / API credentials: never commit these
+rzp-key.csv
+*.csv
+.env
+.env.*
+pg-management-system/backend/.env
+pg-management-system/frontend/.env
+pg-management-system/frontend/.env.production

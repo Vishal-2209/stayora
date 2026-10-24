@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import ConfirmModal from '../../components/ConfirmModal';
+import PageHeader from '../../components/PageHeader';
 import api from '../../services/api';
 import StaffForm from './StaffForm';
 
@@ -97,19 +98,20 @@ const StaffList = () => {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
-        <h1 className="text-xl font-bold text-gray-900">Staff Management</h1>
-        <button
-          onClick={handleCreate}
-          className="bg-indigo-600 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-indigo-700 transition shadow-sm"
-        >
-          + Add Staff
-        </button>
-      </div>
+      <PageHeader
+        title="Staff"
+        count={staff?.length}
+        subtitle="Managers and chefs, and which property each one covers."
+        action={
+          <button onClick={handleCreate} className="btn btn-primary btn-stack">
+            + Add Staff
+          </button>
+        }
+      />
 
       {selectedStaffIds.length > 0 && (
-        <div className="bg-indigo-50 border border-indigo-100 p-3 rounded-lg flex items-center justify-between shadow-sm">
-          <span className="text-indigo-800 font-medium text-sm">{selectedStaffIds.length} staff selected</span>
+        <div className="bg-brand-50 border border-brand-100 p-3 rounded-lg flex items-center justify-between shadow-sm">
+          <span className="text-brand-800 font-medium text-sm">{selectedStaffIds.length} staff selected</span>
           <button 
             onClick={handleBulkDelete}
             className="bg-red-600 text-white px-4 py-1.5 rounded-lg text-sm font-medium hover:bg-red-700 transition shadow-sm"
@@ -119,29 +121,86 @@ const StaffList = () => {
         </div>
       )}
 
-      <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+      {/*
+        Same rows, two shapes. The five-column table cannot share a 288px
+        content area without either clipping the email at the right edge or
+        shrinking the type, so below `sm` each member is a stacked block
+        carrying name, handle, role, property and the two actions.
+      */}
+      <ul className="card divide-y divide-gray-200 overflow-hidden sm:hidden">
+        {staff?.length === 0 ? (
+          <li className="px-4 py-12 text-center text-[13.5px] text-gray-500">
+            No staff members yet. Add a manager or a chef to get started.
+          </li>
+        ) : (
+          staff?.map((member) => (
+            <li key={member.id} className="flex items-start gap-3 px-4 py-3.5">
+              <input
+                type="checkbox"
+                checked={selectedStaffIds.includes(member.id)}
+                onChange={() => handleSelectOne(member.id)}
+                aria-label={`Select ${member.first_name} ${member.last_name}`}
+                className="mt-2 h-4 w-4 shrink-0 rounded border-gray-300"
+              />
+              <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gray-900 text-[12.5px] font-semibold text-white">
+                {(member.first_name?.[0] || member.username[0]).toUpperCase()}
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="truncate text-[14px] font-semibold leading-tight text-gray-900">
+                      {member.first_name} {member.last_name}
+                    </p>
+                    <p className="mt-1 truncate text-[12.5px] leading-tight text-gray-500">
+                      {member.email}
+                    </p>
+                  </div>
+                  <span
+                    className={`mt-0.5 shrink-0 rounded px-1.5 py-0.5 text-[11px] font-semibold ${
+                      member.role === 'MANAGER'
+                        ? 'bg-blue-100 text-blue-800'
+                        : 'bg-orange-100 text-orange-800'
+                    }`}
+                  >
+                    {member.role === 'MANAGER' ? 'Manager' : 'Chef'}
+                  </span>
+                </div>
+                <p className="mt-1 truncate text-[12.5px] leading-tight text-gray-600">
+                  {getPgName(member.pg)}
+                </p>
+                <div className="mt-2.5 flex gap-1.5">
+                  <button onClick={() => handleEdit(member.id)} className="btn btn-xs btn-quiet">Edit</button>
+                  <button onClick={() => handleDelete(member.id)} className="btn btn-xs btn-danger">Delete</button>
+                </div>
+              </div>
+            </li>
+          ))
+        )}
+      </ul>
+
+      <div className="bg-white rounded-lg shadow-sm border border-gray-100 overflow-hidden hidden sm:block">
         <div className="overflow-x-auto">
           <table className="min-w-full divide-y divide-gray-200">
-            <thead className="bg-gray-50/80 text-gray-500 font-semibold text-xs uppercase tracking-wider">
+            <thead className="bg-gray-50/80 text-gray-500 font-semibold text-xs">
               <tr>
                 <th scope="col" className="px-6 py-4 text-left w-12">
                   <input 
                     type="checkbox" 
-                    className="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 w-4 h-4"
+                    className="rounded border-gray-300 text-brand-600 focus:ring-brand-500 w-4 h-4"
                     checked={staff?.length > 0 && selectedStaffIds.length === staff?.length}
                     onChange={handleSelectAll}
                   />
                 </th>
                 <th scope="col" className="px-6 py-4 text-left">Staff Name</th>
                 <th scope="col" className="px-6 py-4 text-left">Role</th>
-                <th scope="col" className="px-6 py-4 text-left">PG Assigned</th>
+                <th scope="col" className="px-6 py-4 text-left">Property Assigned</th>
                 <th scope="col" className="px-6 py-4 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="bg-white divide-y divide-gray-100 text-sm">
               {staff?.length === 0 ? (
                 <tr>
-                  <td colSpan="5" className="px-6 py-12 text-center text-gray-400">
+                  <td colSpan="5" className="px-6 py-12 text-center text-gray-500">
                     <p className="text-lg font-medium mb-1">No staff members found</p>
                     <p className="text-sm">Click "Add Staff" to create a manager or chef.</p>
                   </td>
@@ -150,19 +209,19 @@ const StaffList = () => {
                 staff?.map((member) => (
                   <tr 
                     key={member.id} 
-                    className={`hover:bg-gray-50 transition-colors ${selectedStaffIds.includes(member.id) ? 'bg-indigo-50/30' : ''}`}
+                    className={`hover:bg-gray-50 transition-colors ${selectedStaffIds.includes(member.id) ? 'bg-brand-50/30' : ''}`}
                   >
                     <td className="px-6 py-4 whitespace-nowrap">
                       <input 
                         type="checkbox"
-                        className="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 w-4 h-4"
+                        className="rounded border-gray-300 text-brand-600 focus:ring-brand-500 w-4 h-4"
                         checked={selectedStaffIds.includes(member.id)}
                         onChange={() => handleSelectOne(member.id)}
                       />
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="flex items-center">
-                        <div className="h-9 w-9 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center font-bold text-sm">
+                        <div className="h-9 w-9 rounded-full bg-brand-100 text-brand-600 flex items-center justify-center font-bold text-sm">
                           {(member.first_name?.[0] || member.username[0]).toUpperCase()}
                         </div>
                         <div className="ml-3">
@@ -182,7 +241,7 @@ const StaffList = () => {
                       {getPgName(member.pg)}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium space-x-2">
-                      <button onClick={() => handleEdit(member.id)} className="px-3 py-1.5 bg-indigo-50 text-indigo-600 hover:bg-indigo-100 hover:text-indigo-900 rounded-md transition-colors">Edit</button>
+                      <button onClick={() => handleEdit(member.id)} className="px-3 py-1.5 bg-brand-50 text-brand-600 hover:bg-brand-100 hover:text-brand-900 rounded-md transition-colors">Edit</button>
                       <button onClick={() => handleDelete(member.id)} className="px-3 py-1.5 bg-red-50 text-red-600 hover:bg-red-100 hover:text-red-900 rounded-md transition-colors">Delete</button>
                     </td>
                   </tr>

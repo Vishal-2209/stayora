@@ -109,11 +109,11 @@ const StaffForm = ({ isOpen, onClose, staffId }) => {
       isOpen={isOpen}
       onClose={onClose}
       title={isEditMode ? 'Edit Staff Member' : 'Add New Staff Member'}
-      subtitle={isEditMode ? 'Update staff details or change their PG assignment.' : 'Create a new manager or chef and generate their login credentials.'}
+      subtitle={isEditMode ? 'Update staff details or change their property assignment.' : 'Create a new manager or chef and generate their login credentials.'}
     >
       {isEditMode && isStaffLoading ? (
         <div className="py-12 flex justify-center">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600"></div>
+            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-brand-600"></div>
         </div>
       ) : (
         <form onSubmit={handleSubmit} className="space-y-6">
@@ -125,7 +125,7 @@ const StaffForm = ({ isOpen, onClose, staffId }) => {
                 name="first_name"
                 value={formData.first_name}
                 onChange={handleChange}
-                className="w-full bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-indigo-500 focus:border-indigo-500 p-2.5"
+                className="w-full bg-white border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-brand-500 focus:border-brand-500 p-2.5"
                 placeholder="John"
               />
             </div>
@@ -136,7 +136,7 @@ const StaffForm = ({ isOpen, onClose, staffId }) => {
                 name="last_name"
                 value={formData.last_name}
                 onChange={handleChange}
-                className="w-full bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-indigo-500 focus:border-indigo-500 p-2.5"
+                className="w-full bg-white border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-brand-500 focus:border-brand-500 p-2.5"
                 placeholder="Doe"
               />
             </div>
@@ -148,7 +148,7 @@ const StaffForm = ({ isOpen, onClose, staffId }) => {
                 required
                 value={formData.username}
                 onChange={handleUsernameChange}
-                className="w-full bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-indigo-500 focus:border-indigo-500 p-2.5"
+                className="w-full bg-white border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-brand-500 focus:border-brand-500 p-2.5"
                 placeholder="johndoe"
               />
             </div>
@@ -160,19 +160,19 @@ const StaffForm = ({ isOpen, onClose, staffId }) => {
                 required
                 value={formData.email}
                 onChange={handleChange}
-                className="w-full bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-indigo-500 focus:border-indigo-500 p-2.5"
+                className="w-full bg-white border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-brand-500 focus:border-brand-500 p-2.5"
                 placeholder="john@example.com"
               />
             </div>
             <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-1">Assign to PG</label>
+              <label className="block text-sm font-semibold text-gray-700 mb-1">Assign to Property</label>
               <select
                 name="pg"
                 value={formData.pg}
                 onChange={handleChange}
-                className="w-full bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-indigo-500 focus:border-indigo-500 p-2.5"
+                className="w-full bg-white border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-brand-500 focus:border-brand-500 p-2.5"
               >
-                <option value="">-- No PG Assigned --</option>
+                <option value="">-- No Property Assigned --</option>
                 {pgs?.map(pg => (
                   <option key={pg.id} value={pg.id}>{pg.name}</option>
                 ))}
@@ -185,7 +185,7 @@ const StaffForm = ({ isOpen, onClose, staffId }) => {
                 required
                 value={formData.role}
                 onChange={handleChange}
-                className="w-full bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-indigo-500 focus:border-indigo-500 p-2.5"
+                className="w-full bg-white border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-brand-500 focus:border-brand-500 p-2.5"
               >
                 <option value="MANAGER">Manager</option>
                 <option value="CHEF">Chef</option>
@@ -202,7 +202,7 @@ const StaffForm = ({ isOpen, onClose, staffId }) => {
                   name="password"
                   value={formData.password}
                   onChange={handleChange}
-                  className="w-full bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-indigo-500 focus:border-indigo-500 p-2.5"
+                  className="w-full bg-white border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-brand-500 focus:border-brand-500 p-2.5"
                   placeholder={isEditMode ? "Enter new password" : "Enter temporary password"}
                   required={!isEditMode}
                 />
@@ -231,7 +231,7 @@ const StaffForm = ({ isOpen, onClose, staffId }) => {
             <button
               type="submit"
               disabled={mutation.isPending}
-              className="px-5 py-2.5 text-sm font-semibold text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 transition disabled:opacity-50"
+              className="px-5 py-2.5 text-sm font-semibold text-white bg-brand-600 rounded-lg hover:bg-brand-700 transition disabled:opacity-50"
             >
               {mutation.isPending ? 'Saving...' : 'Save Staff Member'}
             </button>

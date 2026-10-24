@@ -1,4 +1,4 @@
-from rest_framework import serializers
+from rest_framework import serializers, exceptions
 from django.contrib.auth import get_user_model
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
@@ -7,7 +7,7 @@ User = get_user_model()
 class UserSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
-        fields = ('id', 'username', 'email', 'role', 'first_name', 'last_name')
+        fields = ('id', 'username', 'email', 'phone', 'role', 'first_name', 'last_name')
         read_only_fields = ('id',)
 
 class RegisterSerializer(serializers.ModelSerializer):
@@ -29,6 +29,13 @@ class RegisterSerializer(serializers.ModelSerializer):
         return user
 
 class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
+    """Accepts either an email or a username in the `username` field.
+
+    Sign-up never asks for a username any more (it derives one from the email),
+    so the login form sends an email address. The field name stays `username`
+    because that is what SimpleJWT validates against.
+    """
+
     @classmethod
     def get_token(cls, user):
         token = super().get_token(user)
@@ -37,6 +44,19 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
         return token
 
     def validate(self, attrs):
+        identifier = (attrs.get(self.username_field) or '').strip()
+        if identifier and '@' in identifier:
+            user = User.objects.filter(email__iexact=identifier).first()
+            # Both branches raise AuthenticationFailed (401), not ValidationError
+            # (400): a differing status code would let anyone probe which email
+            # addresses are registered.
+            if user is not None and not user.check_password(attrs.get('password', '')):
+                raise exceptions.AuthenticationFailed(self.error_messages['no_active_account'])
+            if user is not None:
+                # SimpleJWT looks the user up by username; swap it in so the
+                # rest of the flow (and the token subject) stays unchanged.
+                attrs[self.username_field] = user.username
+
         data = super().validate(attrs)
         data['user'] = UserSerializer(self.user).data
         return data

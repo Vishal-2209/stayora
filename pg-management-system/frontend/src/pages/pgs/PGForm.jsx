@@ -7,7 +7,7 @@ import Modal from '../../components/Modal';
 
 const AMENITIES = ['WiFi', 'AC', 'Food Included', 'Laundry', 'RO Water', 'Housekeeping', 'Power Backup', 'Parking', 'TV'];
 
-const inputClass = "w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-gray-50 focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 transition";
+const inputClass = "w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-gray-50 focus:outline-none focus:ring-1 focus:ring-brand-500 focus:border-brand-500 transition";
 
 const PGForm = ({ isOpen, onClose, pgId }) => {
   const isEdit = !!pgId;
@@ -48,7 +48,7 @@ const PGForm = ({ isOpen, onClose, pgId }) => {
       return res.data;
     },
     onSuccess: () => { 
-      toast.success(isEdit ? 'PG updated.' : 'PG created.'); 
+      toast.success(isEdit ? 'Property updated.' : 'Property created.'); 
       queryClient.invalidateQueries(['pgs']); 
       onClose();
     },
@@ -59,19 +59,19 @@ const PGForm = ({ isOpen, onClose, pgId }) => {
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title={isEdit ? 'Edit PG Accommodation' : 'Add New PG Accommodation'}
-      subtitle={isEdit ? 'Modify details for this PG' : 'Create a new PG to start managing rooms and residents'}
+      title={isEdit ? 'Edit Property' : 'Add New Property'}
+      subtitle={isEdit ? 'Modify details for this property' : 'Create a new property to start managing rooms and residents'}
     >
       {isEdit && isLoading ? (
         <div className="flex justify-center items-center py-12">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600"></div>
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-brand-600"></div>
         </div>
       ) : (
         <form onSubmit={handleSubmit((d) => mutation.mutate(d))} className="space-y-6">
           <div>
-            <p className="text-xs font-semibold text-gray-700 uppercase tracking-wide mb-3">Basic Details</p>
+            <p className="text-xs font-semibold text-gray-700 mb-3">Basic Details</p>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div><label className="block text-sm font-medium text-gray-700 mb-1">Name</label><input {...register('name')} required className={inputClass} placeholder="e.g. Sunrise PG" /></div>
+              <div><label className="block text-sm font-medium text-gray-700 mb-1">Name</label><input {...register('name')} required className={inputClass} placeholder="e.g. Sunrise Heights" /></div>
               <div><label className="block text-sm font-medium text-gray-700 mb-1">Capacity</label><input type="number" {...register('capacity')} required className={inputClass} placeholder="Total beds" /></div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Gender</label>
@@ -86,7 +86,7 @@ const PGForm = ({ isOpen, onClose, pgId }) => {
           </div>
 
           <div className="border-t border-gray-100 pt-5">
-            <p className="text-xs font-semibold text-gray-700 uppercase tracking-wide mb-3">Manager Contact</p>
+            <p className="text-xs font-semibold text-gray-700 mb-3">Manager Contact</p>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div><label className="block text-sm font-medium text-gray-700 mb-1">Name</label><input {...register('manager_name')} className={inputClass} /></div>
               <div><label className="block text-sm font-medium text-gray-700 mb-1">Phone</label><input {...register('manager_phone')} className={inputClass} /></div>
@@ -95,11 +95,11 @@ const PGForm = ({ isOpen, onClose, pgId }) => {
           </div>
 
           <div className="border-t border-gray-100 pt-5">
-            <p className="text-xs font-semibold text-gray-700 uppercase tracking-wide mb-3">Facilities</p>
+            <p className="text-xs font-semibold text-gray-700 mb-3">Facilities</p>
             <div className="grid grid-cols-3 sm:grid-cols-4 gap-3">
               {AMENITIES.map(a => (
                 <label key={a} className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
-                  <input type="checkbox" value={a} {...register('amenities_array')} className="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 w-4 h-4" />
+                  <input type="checkbox" value={a} {...register('amenities_array')} className="rounded border-gray-300 text-brand-600 focus:ring-brand-500 w-4 h-4" />
                   {a}
                 </label>
               ))}
@@ -108,9 +108,9 @@ const PGForm = ({ isOpen, onClose, pgId }) => {
           </div>
 
           <div className="flex justify-end gap-3 pt-5 border-t border-gray-100">
-            <button type="button" onClick={onClose} className="px-5 py-2.5 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition">Cancel</button>
-            <button type="submit" disabled={mutation.isPending} className="px-5 py-2.5 text-sm font-medium text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 disabled:opacity-50 transition shadow-sm">
-              {mutation.isPending ? 'Saving...' : isEdit ? 'Update PG' : 'Create PG'}
+            <button type="button" onClick={onClose} className="btn btn-secondary">Cancel</button>
+            <button type="submit" disabled={mutation.isPending} className="px-5 py-2.5 text-sm font-medium text-white bg-brand-600 rounded-lg hover:bg-brand-700 disabled:opacity-50 transition shadow-sm">
+              {mutation.isPending ? 'Saving...' : isEdit ? 'Update Property' : 'Create Property'}
             </button>
           </div>
         </form>

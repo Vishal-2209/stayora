@@ -1,6 +1,7 @@
 import { Outlet } from 'react-router-dom';
 import Sidebar from '../components/Sidebar';
 import Navbar from '../components/Navbar';
+import PlanUpgradeDialog from '../components/PlanUpgradeDialog';
 
 const DashboardLayout = () => {
   return (
@@ -14,6 +15,9 @@ const DashboardLayout = () => {
           </div>
         </main>
       </div>
+      {/* Mounted once at the layout level: a plan can be refused from any
+          screen, so the prompt belongs to the shell rather than to any page. */}
+      <PlanUpgradeDialog />
     </div>
   );
 };

@@ -6,7 +6,7 @@ from datetime import datetime
 from rest_framework.permissions import IsAuthenticated
 from .models import Meal, Menu, MealAttendance
 from .serializers import MealSerializer, MenuSerializer, MealAttendanceSerializer
-from core.permissions import IsOwnerOrManager, IsStaffOrChef
+from core.permissions import IsOwnerOrManager, IsStaffOrChef, RequiresStandardPlan, PlanScopedQuerysetMixin
 from django_filters.rest_framework import DjangoFilterBackend
 
 class MealViewSet(viewsets.ModelViewSet):
@@ -23,7 +23,9 @@ class MealViewSet(viewsets.ModelViewSet):
         return queryset.filter(pg_id=self.request.user.pg_id)
 
 
-class MenuViewSet(viewsets.ModelViewSet):
+class MenuViewSet(PlanScopedQuerysetMixin, viewsets.ModelViewSet):
+    # The weekly menu grid is a Standard-plan feature.
+    min_plan = 'STANDARD'
     queryset = Menu.objects.all().order_by('day_of_week', 'meal_type')
     serializer_class = MenuSerializer
     filter_backends = [DjangoFilterBackend]
@@ -31,10 +33,10 @@ class MenuViewSet(viewsets.ModelViewSet):
 
     def get_permissions(self):
         if self.action in ['create', 'update', 'partial_update', 'destroy']:
-            return [IsAuthenticated(), IsOwnerOrManager()]
-        return [IsAuthenticated(), IsStaffOrChef()]
+            return [IsAuthenticated(), IsOwnerOrManager(), RequiresStandardPlan()]
+        return [IsAuthenticated(), IsStaffOrChef(), RequiresStandardPlan()]
 
-    def get_queryset(self):
+    def base_queryset(self):
         queryset = Menu.objects.prefetch_related('items').order_by('day_of_week', 'meal_type')
         if self.request.user.role == 'OWNER':
             return queryset.filter(pg__owner=self.request.user)
@@ -76,10 +78,8 @@ class MealAttendanceViewSet(viewsets.ModelViewSet):
         else:
             date = timezone.localdate()
 
-        user = request.user
-        queryset = MealAttendance.objects.filter(date=date)
-        if user.role != 'OWNER':
-            queryset = queryset.filter(resident__room__pg_id=user.pg_id)
+        # Scope first (also applies select_related), then narrow by date.
+        queryset = self.get_queryset().filter(date=date)
 
         breakfast_count = queryset.filter(meal_type='BREAKFAST').count()
         lunch_count = queryset.filter(meal_type='LUNCH').count()
@@ -129,12 +129,17 @@ class MealAttendanceViewSet(viewsets.ModelViewSet):
         filters = {
             'date__range': (start_date, end_date)
         }
-        if pg_id:
-            filters['resident__room__pg_id'] = pg_id
         if resident_id:
             filters['resident_id'] = resident_id
 
-        queryset = MealAttendance.objects.filter(**filters).order_by('-date', '-timestamp')
+        # Base on get_queryset() so OWNER is scoped to their own PGs and the
+        # resident->room->pg join is already selected (no N+1 per row).
+        queryset = self.get_queryset().filter(**filters).order_by('-date', '-timestamp')
+
+        # pg_id only narrows further, and only within the caller's scope -
+        # it can no longer reach another owner's PG.
+        if pg_id:
+            queryset = queryset.filter(resident__room__pg_id=pg_id)
 
         breakfast_count = queryset.filter(meal_type='BREAKFAST').count()
         lunch_count = queryset.filter(meal_type='LUNCH').count()

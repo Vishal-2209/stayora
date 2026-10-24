@@ -1,8 +1,47 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
 @import "tailwindcss";
 
+/* ── Stayora brand tokens ───────────────────────────────────────────────
+   Same palette as the landing page (pgpulse-landing/index.html), so the
+   app and the marketing site read as one brand.
+   Usage: bg-brand / text-brand / ring-brand / bg-brand-tint / text-apex … */
 @theme {
-  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  /* Stayora blue scale: the app's accent. This replaces Tailwind's default
+     indigo entirely, so every `brand-*` utility below matches the landing page. */
+  --color-brand-50: #eef4fd;
+  --color-brand-100: #e3eefb;
+  --color-brand-200: #c7dcf7;
+  --color-brand-300: #9dc0f0;
+  --color-brand-400: #6a9ce6;
+  --color-brand-500: #3d7ade;
+  --color-brand-600: #1e62de; /* primary */
+  --color-brand-700: #1750bc; /* hover */
+  --color-brand-800: #144297;
+  --color-brand-900: #123a7c;
+
+  /* Aliases used throughout the app */
+  --color-brand: #1e62de; /* primary blue */
+  --color-brand-dark: #1750bc; /* hover / pressed */
+  --color-brand-tint: #e3eefb; /* light blue surface */
+  --color-accent: #22c08a; /* mint green: success, highlights */
+  --color-accent-soft: #5ad6a2; /* lighter mint for fills */
+  --color-apex: #132f51; /* deep navy: dark panels */
+  --color-ink: #0f0f14; /* primary text */
+
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+}
+
+html {
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+:root {
+  /* Strong ease-out: the built-in `ease-out` is too weak to feel intentional. */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
 }
 
 * {
@@ -12,36 +51,380 @@
 
 body {
   margin: 0;
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+  font-family: var(--font-sans);
   background-color: #f9fafb;
-  color: #111827;
+  color: var(--color-ink);
 }
 
-::-webkit-scrollbar { width: 5px; height: 5px; }
-::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 3px; }
-::-webkit-scrollbar-thumb:hover { background: #9ca3af; }
+/* Headings sit tight: matches the landing page's editorial tracking. */
+h1,
+h2,
+h3,
+h4 {
+  letter-spacing: -0.022em;
+}
+
+/* Opt-in tabular numerals for stat tiles, tables and money. */
+.tnum {
+  font-variant-numeric: tabular-nums;
+}
+
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #d1d5db;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #9ca3af;
+}
 
 @layer utilities {
   .card {
     background: #fff;
     border: 1px solid #f3f4f6;
-    border-radius: 12px;
-    box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.05), 0 1px 2px -1px rgba(0, 0, 0, 0.05);
-    transition: all 0.2s ease-in-out;
+    border-radius: 8px;
+    box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.05),
+      0 1px 2px -1px rgba(0, 0, 0, 0.05);
+    transition: box-shadow 200ms var(--ease-out), border-color 200ms var(--ease-out);
   }
   .card:hover {
-    box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.05), 0 4px 6px -4px rgba(0, 0, 0, 0.05);
+    box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.05),
+      0 4px 6px -4px rgba(0, 0, 0, 0.05);
     border-color: #e5e7eb;
-    transform: translateY(-2px);
+  }
+
+  /* Same surface as .card but with no lift: for tiles that carry their own
+     hover state, or that enter with .animate-fade-up (whose transform a
+     hover transform would fight with). */
+  .card-flat {
+    background: #fff;
+    border: 1px solid #f3f4f6;
+    border-radius: 8px;
+    box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.05),
+      0 1px 2px -1px rgba(0, 0, 0, 0.05);
+    transition: border-color 200ms var(--ease-out),
+      box-shadow 200ms var(--ease-out);
+  }
+
+  /* Only real pointers get hover feedback: a tap on touch would otherwise
+     leave a tile stuck in its hovered state. */
+  @media (hover: hover) and (pointer: fine) {
+    .card-lift:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 20px -6px rgba(15, 23, 42, 0.1);
+      border-color: #e5e7eb;
+    }
+  }
+
+  /* Standard focus ring across the app: one brand-blue language everywhere. */
+  .field {
+    width: 100%;
+    padding: 0.5rem 0.75rem;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    color: var(--color-ink);
+    background-color: #fff;
+    border: 1px solid #e5e7eb;
+    border-radius: 0.375rem;
+    outline: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  .field::placeholder {
+    color: #9ca3af;
+  }
+  .field:focus {
+    border-color: var(--color-brand);
+    box-shadow: 0 0 0 3px rgba(30, 98, 222, 0.15);
+  }
+
+  /* Taller, rounder variant for the auth screens: 44px is the minimum
+     comfortable tap target, and 15px text stops mobile browsers zooming
+     the page when the field is focused (iOS zooms anything under 16px). */
+  .field-lg {
+    height: 2.75rem;
+    padding: 0 0.875rem;
+    font-size: 0.9375rem;
+    border-radius: 0.375rem;
+  }
+  .field-lg:focus {
+    box-shadow: 0 0 0 3px rgba(30, 98, 222, 0.14);
+  }
+
+  /* ── Buttons ──────────────────────────────────────────────────────────
+     One base, four heights, five tones. Height is the only thing a size
+     class changes, so `btn-sm btn-secondary` and `btn-lg btn-primary` line
+     up on the same grid as everything else, instead of each page inventing
+     its own `py-3 px-4` and landing on 36px, 40px or 44px.
+
+     Sizes: xs 28, sm 32, md 36, lg 40 (px). md is the default.
+     Radius is 6px everywhere. The old 8px-plus-glow treatment is what made
+     these read as generic SaaS rather than product UI. */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    height: 2.25rem;
+    padding: 0 0.875rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    line-height: 1;
+    white-space: nowrap;
+    border: 1px solid transparent;
+    border-radius: 0.375rem;
+    cursor: pointer;
+    text-decoration: none;
+    transition:
+      background-color 140ms var(--ease-out),
+      border-color 140ms var(--ease-out),
+      color 140ms var(--ease-out),
+      box-shadow 140ms var(--ease-out);
+  }
+  .btn-xs {
+    height: 1.75rem;
+    padding: 0 0.625rem;
+    gap: 0.375rem;
+    font-size: 0.75rem;
+  }
+  .btn-sm {
+    height: 2rem;
+    padding: 0 0.75rem;
+    font-size: 0.8125rem;
+  }
+  .btn-lg {
+    height: 2.5rem;
+    padding: 0 1.125rem;
+    font-size: 0.875rem;
+  }
+  /* Auth submits and any full-width action. Kept off the size classes so a
+     size never implies a width. */
+  .btn-block {
+    display: flex;
+    width: 100%;
+  }
+  /* Where a layout stacks (page header, dialog footer) the action should take
+     the full row; once the row has room it goes back to its own width. One
+     class instead of a responsive pair repeated at every call site. */
+  .btn-stack {
+    display: flex;
+    width: 100%;
+  }
+  @media (min-width: 640px) {
+    .btn-stack {
+      display: inline-flex;
+      width: auto;
+    }
+  }
+
+  .btn-primary {
+    color: #fff;
+    background: var(--color-brand);
+    border-color: #1a58cc;
+    box-shadow: 0 1px 2px rgba(16, 24, 40, 0.1);
+  }
+  .btn-primary:hover:not(:disabled) {
+    background: var(--color-brand-dark);
+    border-color: #14469f;
+  }
+  .btn-primary:active:not(:disabled) {
+    background: #144297;
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.2);
+  }
+
+  .btn-secondary {
+    color: #111827;
+    background: #fff;
+    border-color: #d1d5db;
+    box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05);
+  }
+  .btn-secondary:hover:not(:disabled) {
+    background: #f9fafb;
+    border-color: #9ca3af;
+  }
+  .btn-secondary:active:not(:disabled) {
+    background: #f3f4f6;
+    box-shadow: none;
+  }
+
+  .btn-ghost {
+    color: #4b5563;
+    background: transparent;
+    border-color: transparent;
+  }
+  .btn-ghost:hover:not(:disabled) {
+    color: #111827;
+    background: #f3f4f6;
+  }
+
+  /* Quiet emphasis: for row actions that sit beside a primary. No tinted
+     fill: a pale wash next to a solid button just looks like a disabled
+     primary, so this carries the accent in the ink instead. */
+  .btn-quiet {
+    color: var(--color-brand);
+    background: transparent;
+    border-color: #c7dcf7;
+  }
+  .btn-quiet:hover:not(:disabled) {
+    color: var(--color-brand-800);
+    background: var(--color-brand-50);
+    border-color: var(--color-brand-300);
+  }
+
+  .btn-danger {
+    color: #b91c1c;
+    background: #fff;
+    border-color: #fecaca;
+  }
+  .btn-danger:hover:not(:disabled) {
+    background: #fef2f2;
+    border-color: #fca5a5;
+  }
+
+  .btn:disabled,
+  .btn[aria-disabled='true'] {
+    opacity: 0.5;
+    cursor: not-allowed;
+    box-shadow: none;
+  }
+  .btn:focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 2px;
+  }
+
+  /* Text-button link. Focus ring, not a browser outline. */
+  .link-brand {
+    font-weight: 600;
+    color: var(--color-brand);
+    background: none;
+    border: none;
+    padding: 0;
+    cursor: pointer;
+    transition: color 150ms var(--ease-out);
+  }
+  .link-brand:hover {
+    color: var(--color-brand-dark);
+  }
+  .link-brand:focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 2px;
+    border-radius: 3px;
+  }
+
+  /* Password input with a reveal button docked inside it. The input is padded
+     further on the right so the button overlays empty space rather than the
+     text, and the wrapper re-declares the focus ring so the control still
+     reads as one piece with the button inside it. */
+  .field-wrap {
+    position: relative;
+  }
+  .field-wrap .field {
+    padding-right: 3rem;
+  }
+  .field-wrap:focus-within .field {
+    border-color: var(--color-brand);
+    box-shadow: 0 0 0 3px rgba(30, 98, 222, 0.14);
+  }
+  .field-reveal {
+    position: absolute;
+    top: 50%;
+    right: 0.375rem;
+    transform: translateY(-50%);
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    color: #9ca3af;
+    background: none;
+    border: none;
+    border-radius: 0.375rem;
+    cursor: pointer;
+    transition: color 150ms var(--ease-out);
+  }
+  .field-reveal:hover {
+    color: var(--color-ink);
+  }
+  .field-reveal:focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: -2px;
+  }
+
+  /* Live match/mismatch line under the confirm-password box. Colour carries
+     the state but so does the icon and the wording, so it still reads with
+     colour turned off. */
+  .pw-status {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    margin-top: 0.375rem;
+    font-size: 0.75rem;
+    line-height: 1rem;
+  }
+  .pw-status svg {
+    width: 0.875rem;
+    height: 0.875rem;
+    flex: none;
+  }
+  .pw-status-ok {
+    color: #047857;
+  }
+  .pw-status-bad {
+    color: #b91c1c;
+  }
+  .pw-status-hint {
+    color: #9ca3af;
+  }
+}
+
+/* Login / signup surface. Flat, not a gradient: a single quiet neutral lets
+   the white card and the form be the only thing with contrast. */
+.auth-bg {
+  background: #f7f8fa;
+}
+
+.spinner {
+  width: 1rem;
+  height: 1rem;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+  flex: none;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Honour the OS setting: no entrance motion for people who asked for none. */
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-up {
+    animation: none;
+  }
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
   }
 }
 
 @keyframes fadeUp {
-  from { opacity: 0; transform: translateY(6px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .animate-fade-up {

@@ -24,13 +24,19 @@ def test_pg(db):
 @pytest.fixture
 def test_users(db, test_pg):
     User = get_user_model()
-    
+
     owner, _ = User.objects.get_or_create(
         username="owner_test",
         defaults={"email": "owner@test.com", "role": "OWNER", "pg": test_pg}
     )
     owner.set_password("password123")
     owner.save()
+
+    # test_pg is created before any user exists, so it has no owner yet. Without
+    # this the ownership-scoped querysets (pg__owner=request.user) return nothing
+    # and every owner-facing list test fails.
+    test_pg.owner = owner
+    test_pg.save()
 
     manager, _ = User.objects.get_or_create(
         username="manager_test",
