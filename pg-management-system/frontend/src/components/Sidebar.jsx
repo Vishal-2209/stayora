@@ -30,8 +30,8 @@ const Sidebar = () => {
 
       <aside className={`fixed inset-y-0 left-0 z-40 w-56 bg-white border-r border-gray-200 flex flex-col transition-transform duration-200 md:relative md:translate-x-0 ${isMobileSidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}>
         <div className="h-14 flex items-center gap-2.5 px-4 border-b border-gray-200 shrink-0">
-          <img src="/logo.png" alt="PGPulse" className="h-7 w-7 object-contain" />
-          <span className="text-base font-bold text-gray-900 tracking-tight">PGPulse</span>
+          <img src="/logo.png" alt="Stayora" className="h-7 w-7 object-contain" />
+          <span className="text-base font-bold text-gray-900 tracking-tight">Stayora</span>
         </div>
 
         <nav className="flex-1 overflow-y-auto py-3 px-2">

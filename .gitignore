@@ -1,0 +1,8 @@
+# Nested, independently-versioned repo → https://github.com/Vishal-2209/stayora-landing
+pgpulse-landing/
+
+# Local / build noise
+node_modules/
+__pycache__/
+*.pyc
+.DS_Store

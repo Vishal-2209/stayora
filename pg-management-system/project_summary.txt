@@ -1,10 +1,10 @@
 =========================================================
-PGPulse - Comprehensive PG Management System Summary
+Stayora - Comprehensive PG Management System Summary
 =========================================================
 
 1. PROJECT OVERVIEW
 ---------------------------------------------------------
-PGPulse is an advanced, multi-tenant Paying Guest (PG) Management System designed to automate day-to-day operations for hostel and PG owners. It scales effortlessly across multiple PG branches under a single owner.
+Stayora is an advanced, multi-tenant Paying Guest (PG) Management System designed to automate day-to-day operations for hostel and PG owners. It scales effortlessly across multiple PG branches under a single owner.
 
 2. TECHNOLOGY STACK
 ---------------------------------------------------------

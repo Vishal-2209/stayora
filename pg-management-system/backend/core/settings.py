@@ -10,7 +10,10 @@ load_dotenv(BASE_DIR / '.env')
 SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', 'django-insecure-dev-only-key-change-in-production')
 DEBUG = os.environ.get('DJANGO_DEBUG', '0') == '1'
 
-ALLOWED_HOSTS = os.environ.get('DJANGO_ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',')
+ALLOWED_HOSTS = os.environ.get(
+    'DJANGO_ALLOWED_HOSTS',
+    'localhost,127.0.0.1,backend.stayora.va7.dev,app.stayora.va7.dev,stayora.va7.dev',
+).split(',')
 
 INSTALLED_APPS = [
     'unfold',
@@ -114,7 +117,16 @@ MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 
 CORS_ALLOW_ALL_ORIGINS = False
-CORS_ALLOWED_ORIGINS = os.environ.get('CORS_ALLOWED_ORIGINS', 'http://localhost:5173,http://localhost:80').split(',')
+CORS_ALLOWED_ORIGINS = os.environ.get(
+    'CORS_ALLOWED_ORIGINS',
+    'http://localhost:5173,http://localhost:80,https://app.stayora.va7.dev,https://stayora.va7.dev',
+).split(',')
+
+# Needed for Django admin + any form POSTs served over HTTPS on the custom domains.
+CSRF_TRUSTED_ORIGINS = os.environ.get(
+    'CSRF_TRUSTED_ORIGINS',
+    'https://stayora.va7.dev,https://app.stayora.va7.dev,https://backend.stayora.va7.dev,http://localhost:5173',
+).split(',')
 
 AUTH_USER_MODEL = 'accounts.User'
 
@@ -177,10 +189,10 @@ LOGGING = {
 
 # Unfold Admin Theme
 UNFOLD = {
-    "SITE_TITLE": "PGPulse Admin",
-    "SITE_HEADER": "PGPulse",
-    "SITE_SYMBOL": "speed",
-    "SITE_LOGO": lambda request: "https://pgpulse-1.onrender.com/logo.png",
+    "SITE_TITLE": "Stayora Admin",
+    "SITE_HEADER": "Stayora",
+    "SITE_SYMBOL": "home",
+    "SITE_LOGO": lambda request: "https://app.stayora.va7.dev/logo.png",
     "THEME": "light",
     "SHOW_HISTORY": True,
     "SHOW_VIEW_ON_SITE": False,

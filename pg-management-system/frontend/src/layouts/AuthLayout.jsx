@@ -7,8 +7,8 @@ const AuthLayout = () => {
       <div className="hidden lg:flex lg:w-[45%] bg-gray-900 flex-col justify-between p-10">
         <div>
           <div className="flex items-center gap-2.5 mb-16">
-            <img src="/logo.png" alt="PGPulse" className="h-8 w-8 object-contain brightness-0 invert" />
-            <span className="text-white text-lg font-bold">PGPulse</span>
+            <img src="/logo.png" alt="Stayora" className="h-8 w-8 object-contain" />
+            <span className="text-white text-lg font-bold">Stayora</span>
           </div>
           <h1 className="text-white text-3xl font-bold leading-tight max-w-sm">
             Manage your PG properties with clarity and control.
@@ -34,8 +34,8 @@ const AuthLayout = () => {
           {/* Mobile logo */}
           <div className="lg:hidden mb-8">
             <div className="flex items-center gap-2.5 mb-6">
-              <img src="/logo.png" alt="PGPulse" className="h-8 w-8 object-contain" />
-              <span className="text-gray-900 text-lg font-bold">PGPulse</span>
+              <img src="/logo.png" alt="Stayora" className="h-8 w-8 object-contain" />
+              <span className="text-gray-900 text-lg font-bold">Stayora</span>
             </div>
           </div>
           <Outlet />
