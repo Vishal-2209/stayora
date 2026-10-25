@@ -6,7 +6,7 @@ Domains:
 |-------|--------|------|
 | Landing page | `stayora.va7.dev` | **Render / any Python host (Flask)** |
 | App (React SPA) | `stayoraapp.va7.dev` | **Vercel** |
-| Backend (Django) | `staylorabackend.va7.dev` | **Render** |
+| Backend (Django) | `stayorabackend.va7.dev` | **Render** |
 
 One Vercel project (the SPA) and two Python services (Django API + the Flask landing site).
 
@@ -36,9 +36,9 @@ python manage.py migrate --noinput && python manage.py collectstatic --noinput &
 |-----|-------|-------|
 | `DJANGO_SECRET_KEY` | *(generate one)* | **Secret.** Generate: `python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"` |
 | `DJANGO_DEBUG` | `0` | Keep `0` in production. Only `1` for local debugging. |
-| `DJANGO_ALLOWED_HOSTS` | `staylorabackend.va7.dev,<your-service>.onrender.com` | Add Render's own `*.onrender.com` host too, else the default URL 400s. |
+| `DJANGO_ALLOWED_HOSTS` | `stayorabackend.va7.dev,<your-service>.onrender.com` | Add Render's own `*.onrender.com` host too, else the default URL 400s. |
 | `CORS_ALLOWED_ORIGINS` | `https://stayoraapp.va7.dev,https://stayora.va7.dev` | App is the one that actually calls the API; landing is included only so it's ready if you ever add API calls there. |
-| `CSRF_TRUSTED_ORIGINS` | `https://staylorabackend.va7.dev` | Needed for Django admin + any form POST over HTTPS. |
+| `CSRF_TRUSTED_ORIGINS` | `https://stayorabackend.va7.dev` | Needed for Django admin + any form POST over HTTPS. |
 | `DATABASE_URL` | *(paste from `backend/.env`)* | **Your DB is already on Supabase**: `aws-1-ap-south-1.pooler.supabase.com:6543`. Do **not** create a Render Postgres. |
 | `RAZORPAY_KEY_ID` | *(paste from `backend/.env`)* | **Required**: billing 500s without it. Use the **test** key until payments are verified, then swap for the live key. |
 | `RAZORPAY_KEY_SECRET` | *(paste from `backend/.env`)* | **Secret.** Used only server-side to create orders and verify signatures. Never exposed to the browser. |
@@ -93,7 +93,7 @@ DJANGO_SUPERUSER_PASSWORD=<strong-password>
 
 | Key | Value | Scope |
 |-----|-------|-------|
-| `VITE_API_URL` | `https://staylorabackend.va7.dev/api/` | Production, Preview, Development |
+| `VITE_API_URL` | `https://stayorabackend.va7.dev/api/` | Production, Preview, Development |
 | `VITE_RAZORPAY_KEY_ID` | *(same value as `RAZORPAY_KEY_ID`)* | Production, Preview, Development |
 
 > ⚠️ `VITE_*` values are **baked into the bundle at build time**. Change it → you must **redeploy**. The trailing `/api/` is appended automatically by `src/services/api.js` if you forget it.

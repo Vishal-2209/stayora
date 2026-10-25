@@ -12,7 +12,7 @@ DEBUG = os.environ.get('DJANGO_DEBUG', '0') == '1'
 
 ALLOWED_HOSTS = os.environ.get(
     'DJANGO_ALLOWED_HOSTS',
-    'localhost,127.0.0.1,staylorabackend.va7.dev,stayoraapp.va7.dev,stayora.va7.dev',
+    'localhost,127.0.0.1,stayorabackend.va7.dev,stayoraapp.va7.dev,stayora.va7.dev',
 ).split(',')
 
 INSTALLED_APPS = [
@@ -161,7 +161,7 @@ CORS_ALLOWED_ORIGINS = os.environ.get(
 # Needed for Django admin + any form POSTs served over HTTPS on the custom domains.
 CSRF_TRUSTED_ORIGINS = os.environ.get(
     'CSRF_TRUSTED_ORIGINS',
-    'https://stayora.va7.dev,https://stayoraapp.va7.dev,https://staylorabackend.va7.dev,http://localhost:5173',
+    'https://stayora.va7.dev,https://stayoraapp.va7.dev,https://stayorabackend.va7.dev,http://localhost:5173',
 ).split(',')
 
 # ── Razorpay (Standard Checkout) ─────────────────────────────────────────────
