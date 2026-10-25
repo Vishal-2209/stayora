@@ -1,5 +1,6 @@
 from rest_framework import serializers, exceptions
 from django.contrib.auth import get_user_model
+from django.contrib.auth.password_validation import validate_password as django_validate_password
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
 User = get_user_model()
@@ -11,11 +12,29 @@ class UserSerializer(serializers.ModelSerializer):
         read_only_fields = ('id',)
 
 class RegisterSerializer(serializers.ModelSerializer):
+    """Sign-up always creates an OWNER.
+
+    ``role`` is deliberately not in ``fields``: the request body used to
+    choose it, so anyone could POST role=STAFF against a property they
+    don't own and land inside its data. What a property needs is staff and
+    chefs *invited by its owner*, never self-selected at sign-up.
+    """
     password = serializers.CharField(write_only=True, required=True)
 
     class Meta:
         model = User
-        fields = ('id', 'username', 'email', 'password', 'first_name', 'last_name', 'role')
+        fields = ('id', 'username', 'email', 'password', 'first_name', 'last_name')
+
+    def validate_password(self, value):
+        """Run the project's AUTH_PASSWORD_VALIDATORS.
+
+        They only ever fired in the Django admin; this endpoint accepted any
+        string, so the configured minimum length and common-password checks
+        were decorative on the API path. DRF converts Django's ValidationError
+        into a normal field error (400).
+        """
+        django_validate_password(value)
+        return value
 
     def create(self, validated_data):
         user = User.objects.create_user(
@@ -24,7 +43,7 @@ class RegisterSerializer(serializers.ModelSerializer):
             password=validated_data['password'],
             first_name=validated_data.get('first_name', ''),
             last_name=validated_data.get('last_name', ''),
-            role=validated_data.get('role', User.Role.OWNER)
+            role=User.Role.OWNER
         )
         return user
 
@@ -68,6 +87,12 @@ class StaffSerializer(serializers.ModelSerializer):
         model = User
         fields = ('id', 'username', 'email', 'role', 'first_name', 'last_name', 'pg', 'password')
         read_only_fields = ('id',)
+
+    def validate_password(self, value):
+        """Same policy as self-service signup — a staffer's login is a login.
+        Only runs when a password is supplied (required=False)."""
+        django_validate_password(value)
+        return value
 
     def create(self, validated_data):
         password = validated_data.pop('password', None)

@@ -3,7 +3,7 @@ import { useForm } from 'react-hook-form';
 import { useEffect, useState, useRef, useCallback } from 'react';
 import Webcam from 'react-webcam';
 import toast from 'react-hot-toast';
-import api from '../../services/api';
+import api, { logApiError } from '../../services/api';
 import Modal from '../../components/Modal';
 
 // Utility to convert data URL to Blob
@@ -55,13 +55,18 @@ const ResidentForm = ({ isOpen, onClose, residentId }) => {
 
   useEffect(() => {
     if (!isOpen) {
-      reset({
-        name: '', phone: '', email: '', date_of_birth: '', blood_group: '',
-        emergency_contact_name: '', emergency_contact_phone: '', permanent_address: '',
-        id_proof_type: '', id_proof_number: '', status: 'ACTIVE', room: ''
-      });
-      setSelectedPg('');
-      setImageSrc(null);
+      // Deferred like the edit branch below: a synchronous reset here would
+      // re-render mid-effect (react-hooks/set-state-in-effect). The modal is
+      // already hidden, so the one-tick delay is invisible.
+      setTimeout(() => {
+        reset({
+          name: '', phone: '', email: '', date_of_birth: '', blood_group: '',
+          emergency_contact_name: '', emergency_contact_phone: '', permanent_address: '',
+          id_proof_type: '', id_proof_number: '', status: 'ACTIVE', room: ''
+        });
+        setSelectedPg('');
+        setImageSrc(null);
+      }, 0);
       return;
     }
     if (isEdit && resident) {
@@ -120,7 +125,7 @@ const ResidentForm = ({ isOpen, onClose, residentId }) => {
       onClose();
     },
     onError: (err) => {
-      console.error(err);
+      logApiError('resident-form', err);
       toast.error('Error saving resident: ' + JSON.stringify(err.response?.data || err.message));
     }
   });

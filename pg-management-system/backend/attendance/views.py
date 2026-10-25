@@ -7,6 +7,7 @@ from residents.models import Resident
 from residents.face_utils import get_face_embedding
 import numpy as np
 import os
+import uuid
 from django.core.files.storage import default_storage
 from residents.serializers import ResidentSerializer
 from .models import Attendance, FaceScanLog
@@ -42,7 +43,7 @@ def cosine_similarity(vec1, vec2):
     return np.dot(v1, v2) / (np.linalg.norm(v1) * np.linalg.norm(v2))
 
 @api_view(['POST'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, IsOwnerOrManager])
 def recognize_face(request):
     pg_id = request.data.get('pg_id')
     if request.user.role != 'OWNER':
@@ -62,7 +63,10 @@ def recognize_face(request):
     if not pg_id or not image_file:
         return Response({'error': 'pg_id and image are required.'}, status=status.HTTP_400_BAD_REQUEST)
     
-    path = default_storage.save('temp_recognition.jpg', image_file)
+    # A fresh name per request: the fixed name used to be guessable, so
+    # anyone who could reach /media/ could open the face photo during the
+    # window before the finally block below removes it.
+    path = default_storage.save(f'temp_{uuid.uuid4().hex}.jpg', image_file)
     full_path = default_storage.path(path)
 
     try:
@@ -110,6 +114,14 @@ def mark_attendance(request):
         from pgs.models import PG
         if not PG.objects.filter(id=pg_id, owner=request.user).exists():
             return Response({"error": "PG not found or access denied"}, status=status.HTTP_403_FORBIDDEN)
+
+    # Face attendance is a Premium feature: recognize-face charges for it and
+    # the middleware lists this path too — but the middleware lets owners
+    # straight past, so without this line an owner on Basic could still mark
+    # attendance by face.
+    if not can_use(request.user, 'PREMIUM', pg_id):
+        raise PaymentRequired()
+
     image_file = request.FILES.get('image')
     scan_type = request.data.get('scan_type', 'ENTRY')
     meal_type = request.data.get('meal_type', None)
@@ -117,7 +129,7 @@ def mark_attendance(request):
     if not pg_id or not image_file:
         return Response({'error': 'pg_id and image are required.'}, status=status.HTTP_400_BAD_REQUEST)
         
-    path = default_storage.save('temp_attendance.jpg', image_file)
+    path = default_storage.save(f'temp_{uuid.uuid4().hex}.jpg', image_file)
     full_path = default_storage.path(path)
 
     try:
@@ -167,12 +179,18 @@ def face_recognition_scan(request):
         from pgs.models import PG
         if not PG.objects.filter(id=pg_id, owner=request.user).exists():
             return Response({"error": "PG not found or access denied"}, status=status.HTTP_403_FORBIDDEN)
+
+    # Same Premium gate as its two sibling endpoints — this one had no view
+    # gate at all and was also missing from the middleware's path list.
+    if not can_use(request.user, 'PREMIUM', pg_id):
+        raise PaymentRequired()
+
     image_file = request.FILES.get('image')
     
     if not pg_id or not image_file:
         return Response({'error': 'pg_id and image are required.'}, status=status.HTTP_400_BAD_REQUEST)
     
-    path = default_storage.save('temp_scan.jpg', image_file)
+    path = default_storage.save(f'temp_{uuid.uuid4().hex}.jpg', image_file)
     full_path = default_storage.path(path)
 
     try:

@@ -1,6 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
-import api from '../../services/api';
+import api, { logApiError } from '../../services/api';
 import { useState } from 'react';
 import toast from 'react-hot-toast';
 import ConfirmModal from '../../components/ConfirmModal';
@@ -53,7 +52,7 @@ const ResidentList = () => {
           queryClient.invalidateQueries(['residents']);
           toast.success(`${selectedIds.length} residents deleted successfully.`);
         } catch (error) {
-          console.error('Error deleting residents:', error);
+          logApiError('delete-residents', error);
           toast.error('Failed to delete some residents.');
         }
       }

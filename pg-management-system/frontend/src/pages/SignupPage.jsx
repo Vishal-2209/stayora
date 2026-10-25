@@ -141,8 +141,8 @@ const SignupPage = () => {
       setError('Enter a valid email address.');
       return;
     }
-    if (password.length < 6) {
-      setError('Password must be at least 6 characters.');
+    if (password.length < 8) {
+      setError('Password must be at least 8 characters.');
       return;
     }
     if (password !== confirm) {
@@ -327,18 +327,18 @@ const SignupPage = () => {
           <PasswordInput
             id="su-password"
             label="Password"
-            placeholder="At least 6 characters"
+            placeholder="At least 8 characters"
             value={password}
             onChange={setPassword}
             autoComplete="new-password"
             disabled={loading}
             status={
-              password && password.length < 6 ? (
+              password && password.length < 8 ? (
                 <p className="pw-status pw-status-bad">
                   <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
                     <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v4m0 4h.01" />
                   </svg>
-                  Use at least 6 characters.
+                  Use at least 8 characters.
                 </p>
               ) : null
             }

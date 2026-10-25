@@ -1,5 +1,6 @@
 from rest_framework import serializers
 from .models import Meal, Menu, MenuItem, MealAttendance
+from core.plan import ensure_pg_in_scope
 
 class MealSerializer(serializers.ModelSerializer):
     pg_name = serializers.CharField(source='pg.name', read_only=True)
@@ -7,6 +8,15 @@ class MealSerializer(serializers.ModelSerializer):
     class Meta:
         model = Meal
         fields = '__all__'
+
+    def validate_pg(self, value):
+        # The payload chose the property unchecked: a meal row could be filed
+        # under a tenant the caller doesn't run (and this viewset has no
+        # perform_create to pin it).
+        request = self.context.get('request')
+        if request:
+            ensure_pg_in_scope(request.user, value, field='pg')
+        return value
 
 class MenuItemSerializer(serializers.ModelSerializer):
     id = serializers.IntegerField(required=False)
@@ -30,6 +40,13 @@ class MenuSerializer(serializers.ModelSerializer):
             pg = request.user.pg
         elif not pg and self.instance:
             pg = self.instance.pg
+
+        # An owner-supplied property id was used unchecked — a menu could be
+        # filed under (and overwrite the duplicate-slot check of) a foreign
+        # tenant's property. perform_create pins non-owners, so this bites
+        # only the owner path.
+        if pg is not None and request and request.user:
+            ensure_pg_in_scope(request.user, pg, field='pg')
 
         day_of_week = attrs.get('day_of_week', self.instance.day_of_week if self.instance else None)
         meal_type = attrs.get('meal_type', self.instance.meal_type if self.instance else None)
@@ -99,9 +116,21 @@ class MealAttendanceSerializer(serializers.ModelSerializer):
         return attrs
 
     def validate_resident(self, value):
-        user = self.context['request'].user
-        if user.role != 'OWNER' and value.room and value.room.pg_id != user.pg_id:
-            raise serializers.ValidationError("You can only log attendance for residents in your PG.")
+        """The resident must sit inside a property this user runs.
+
+        The old check only looked at non-owners — an owner could log for any
+        tenant's resident — and its ``value.room and ...`` guard let a
+        roomless resident (which belongs to no property at all) through for
+        everyone.
+        """
+        request = self.context.get('request')
+        user = request.user if request else None
+        if value.room is None:
+            raise serializers.ValidationError(
+                "This resident has no room, so their property cannot be verified."
+            )
+        if user is not None:
+            ensure_pg_in_scope(user, value.room.pg, field='resident')
         return value
 
 

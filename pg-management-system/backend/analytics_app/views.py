@@ -1,10 +1,11 @@
 from rest_framework.decorators import api_view, permission_classes
+from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
 from django.utils import timezone
 from functools import wraps
 from .models import MealAnalyticsLog
 from core.permissions import IsStaffOrChef, IsOwnerOrChef, IsOwner
-from core.plan import can_use
+from core.plan import scoped_pg_ids
 from core.exceptions import PaymentRequired
 import math
 
@@ -122,21 +123,52 @@ def dashboard_summary(request):
 
 
 def premium_plan_required(view_func):
-    """Reject analytics calls from accounts that haven't paid for Premium.
+    """Gate analytics behind Premium *and* pin them to readable properties.
 
-    Resolves the property the same way the view below does: a manager or chef
-    is always pinned to their own, an owner may pass ``?pg_id=`` or ask for
-    everything they own , then checks it against the subscription. Doing this
-    in a decorator keeps the eight report views from each re-deriving it.
+    Sets ``request.analytics_pg_ids`` — the exact ids every view below must
+    filter with, unconditionally. No view may fall back to an unscoped
+    queryset: that is what let an owner who omitted ``?pg_id=`` export the
+    whole platform (and a supplied foreign id read any Premium tenant, since
+    the old check only ever looked at the subscription).
+
+    * staff   → their own property, and only while it is on Premium;
+    * owner with ``?pg_id=`` → 404 unless they own it, 402 unless it is
+      Premium (404 first: never confirm another tenant's property exists);
+    * owner without ``pg_id`` → every Premium property they own.
     """
 
     @wraps(view_func)
     def _wrapped(request, *args, **kwargs):
-        pg_id = request.query_params.get('pg_id')
-        if request.user.role != 'OWNER':
-            pg_id = request.user.pg_id
-        if not can_use(request.user, 'PREMIUM', pg_id):
-            raise PaymentRequired()
+        user = request.user
+        requested = request.query_params.get('pg_id')
+
+        if user.role != 'OWNER':
+            # Staff are pinned to their own property; a query param can
+            # neither widen nor shift that.
+            entitled = scoped_pg_ids(user, 'PREMIUM')
+            if not entitled:
+                raise PaymentRequired()
+            request.analytics_pg_ids = entitled
+            return view_func(request, *args, **kwargs)
+
+        visible = scoped_pg_ids(user, 'BASIC')       # every property they own
+        entitled = scoped_pg_ids(user, 'PREMIUM')    # ... on Premium
+
+        if requested:
+            try:
+                requested = int(requested)
+            except (TypeError, ValueError):
+                raise NotFound()
+            if requested not in visible:
+                raise NotFound()
+            if requested not in entitled:
+                raise PaymentRequired()
+            request.analytics_pg_ids = [requested]
+        else:
+            if not entitled:
+                raise PaymentRequired()
+            request.analytics_pg_ids = entitled
+
         return view_func(request, *args, **kwargs)
 
     return _wrapped
@@ -145,18 +177,14 @@ def premium_plan_required(view_func):
 @permission_classes([IsOwnerOrChef])
 @premium_plan_required
 def meal_prediction(request):
-    pg_id = request.query_params.get('pg_id')
-    if request.user.role != 'OWNER':
-        pg_id = request.user.pg_id
+    pg_ids = request.analytics_pg_ids
     today = timezone.now().date()
     
     qs = MealAnalyticsLog.objects.filter(
         meal_type='BREAKFAST',
-        timestamp__date=today
+        timestamp__date=today,
+        resident__room__pg_id__in=pg_ids,
     )
-    
-    if pg_id:
-        qs = qs.filter(resident__room__pg_id=pg_id)
         
     breakfast_count = qs.count()
     
@@ -174,9 +202,7 @@ def meal_prediction(request):
 @permission_classes([IsOwner])
 @premium_plan_required
 def dashboard_stats(request):
-    pg_id = request.query_params.get('pg_id')
-    if request.user.role != 'OWNER':
-        pg_id = request.user.pg_id
+    pg_ids = request.analytics_pg_ids
     today = timezone.now().date()
     
     from residents.models import Resident
@@ -187,28 +213,25 @@ def dashboard_stats(request):
     from datetime import timedelta
     
     # 1. High-Level Metrics
-    residents = Resident.objects.filter(status='ACTIVE')
-    rooms = Room.objects.all()
-    if pg_id:
-        residents = residents.filter(room__pg_id=pg_id)
-        rooms = rooms.filter(pg_id=pg_id)
+    residents = Resident.objects.filter(status='ACTIVE', room__pg_id__in=pg_ids)
+    rooms = Room.objects.filter(pg_id__in=pg_ids)
         
     total_residents = residents.count()
     total_capacity = sum(room.capacity for room in rooms)
     occupancy_rate = round((total_residents / total_capacity * 100), 1) if total_capacity > 0 else 0
     
     # 2. Low Stock Alerts
-    low_stock_items = InventoryItem.objects.filter(current_stock__lt=models.F('minimum_stock'))
-    if pg_id:
-        low_stock_items = low_stock_items.filter(pg_id=pg_id)
+    low_stock_items = InventoryItem.objects.filter(
+        current_stock__lt=models.F('minimum_stock'), pg_id__in=pg_ids,
+    )
     low_stock_count = low_stock_items.count()
     
     # 3. Weekly Attendance Trend
     # For simplicity, we just aggregate total meals taken in the last 7 days
     seven_days_ago = today - timedelta(days=7)
-    meal_logs = MealAnalyticsLog.objects.filter(timestamp__date__gte=seven_days_ago)
-    if pg_id:
-        meal_logs = meal_logs.filter(resident__room__pg_id=pg_id)
+    meal_logs = MealAnalyticsLog.objects.filter(
+        timestamp__date__gte=seven_days_ago, resident__room__pg_id__in=pg_ids,
+    )
         
     # Aggregate by day
     # We use a simple python dict to aggregate because sqlite date truncation can be tricky
@@ -225,9 +248,9 @@ def dashboard_stats(request):
     weekly_trend = [{'date': k, 'attendances': v} for k, v in trend_dict.items()]
     
     # 4. Meal Distribution (Today)
-    today_logs = MealAnalyticsLog.objects.filter(timestamp__date=today)
-    if pg_id:
-        today_logs = today_logs.filter(resident__room__pg_id=pg_id)
+    today_logs = MealAnalyticsLog.objects.filter(
+        timestamp__date=today, resident__room__pg_id__in=pg_ids,
+    )
         
     meal_distribution = [
         {'name': 'Breakfast', 'value': today_logs.filter(meal_type='BREAKFAST').count()},
@@ -250,16 +273,14 @@ from billing.models import Subscription, SubscriptionHistory
 @permission_classes([IsOwner])
 @premium_plan_required
 def attendance_report(request):
-    pg_id = request.query_params.get('pg_id')
-    if request.user.role != 'OWNER':
-        pg_id = request.user.pg_id
+    pg_ids = request.analytics_pg_ids
     today = timezone.now().date()
     from datetime import timedelta
     seven_days_ago = today - timedelta(days=7)
     
-    qs = Attendance.objects.filter(timestamp__date__gte=seven_days_ago)
-    if pg_id:
-        qs = qs.filter(resident__room__pg_id=pg_id)
+    qs = Attendance.objects.filter(
+        timestamp__date__gte=seven_days_ago, resident__room__pg_id__in=pg_ids,
+    )
         
     trend_dict = { (today - timedelta(days=6-i)).strftime('%Y-%m-%d'): {'ENTRY': 0, 'EXIT': 0} for i in range(7) }
     
@@ -275,16 +296,14 @@ def attendance_report(request):
 @permission_classes([IsOwner])
 @premium_plan_required
 def meal_report(request):
-    pg_id = request.query_params.get('pg_id')
-    if request.user.role != 'OWNER':
-        pg_id = request.user.pg_id
+    pg_ids = request.analytics_pg_ids
     today = timezone.now().date()
     from datetime import timedelta
     seven_days_ago = today - timedelta(days=7)
     
-    qs = MealAnalyticsLog.objects.filter(timestamp__date__gte=seven_days_ago)
-    if pg_id:
-        qs = qs.filter(resident__room__pg_id=pg_id)
+    qs = MealAnalyticsLog.objects.filter(
+        timestamp__date__gte=seven_days_ago, resident__room__pg_id__in=pg_ids,
+    )
         
     trend_dict = { (today - timedelta(days=6-i)).strftime('%Y-%m-%d'): {'BREAKFAST': 0, 'LUNCH': 0, 'DINNER': 0} for i in range(7) }
     
@@ -300,15 +319,11 @@ def meal_report(request):
 @permission_classes([IsOwner])
 @premium_plan_required
 def inventory_report(request):
-    pg_id = request.query_params.get('pg_id')
-    if request.user.role != 'OWNER':
-        pg_id = request.user.pg_id
+    pg_ids = request.analytics_pg_ids
         
     from inventory.models import InventoryItem
     from django.db import models
-    items = InventoryItem.objects.all()
-    if pg_id:
-        items = items.filter(pg_id=pg_id)
+    items = InventoryItem.objects.filter(pg_id__in=pg_ids)
         
     critical = items.filter(current_stock__lt=models.F('minimum_stock')).count()
     healthy = items.filter(current_stock__gte=models.F('minimum_stock')).count()
@@ -324,17 +339,15 @@ def inventory_report(request):
 @permission_classes([IsOwner])
 @premium_plan_required
 def resident_report(request):
-    pg_id = request.query_params.get('pg_id')
-    if request.user.role != 'OWNER':
-        pg_id = request.user.pg_id
+    pg_ids = request.analytics_pg_ids
         
     from residents.models import Resident
-    residents = Resident.objects.all()
-    if pg_id:
-        residents = residents.filter(room__pg_id=pg_id)
+    residents = Resident.objects.filter(room__pg_id__in=pg_ids)
         
     active = residents.filter(status='ACTIVE').count()
-    inactive = residents.filter(status='INACTIVE').count()
+    # The model's inactive choice is LEFT (there is no INACTIVE value — the
+    # old filter matched nothing and always reported 0).
+    inactive = residents.filter(status='LEFT').count()
     
     return Response({
         'active_residents': active,
@@ -346,13 +359,9 @@ def resident_report(request):
 @permission_classes([IsOwner])
 @premium_plan_required
 def billing_report(request):
-    pg_id = request.query_params.get('pg_id')
-    if request.user.role != 'OWNER':
-        pg_id = request.user.pg_id
+    pg_ids = request.analytics_pg_ids
         
-    subs = Subscription.objects.all()
-    if pg_id:
-        subs = subs.filter(pg_id=pg_id)
+    subs = Subscription.objects.filter(pg_id__in=pg_ids)
         
     active_subs = subs.filter(status='ACTIVE')
     mrr = 0
@@ -384,55 +393,53 @@ from io import BytesIO
 @permission_classes([IsOwner])
 @premium_plan_required
 def export_data(request):
+    # Every queryset below is filtered by `analytics_pg_ids` (set by the
+    # decorator) with no "if pg_id" escape hatch — omitting ?pg_id= used to
+    # export the entire platform, and supplying a foreign id passed the old
+    # subscription-only check.
+    pg_ids = request.analytics_pg_ids
+    report_type = request.query_params.get('type')
+    file_format = request.query_params.get('file_format', 'csv')
+
     try:
-        report_type = request.query_params.get('type')
-        file_format = request.query_params.get('file_format', 'csv')
-        pg_id = request.query_params.get('pg_id')
-        if request.user.role != 'OWNER':
-            pg_id = request.user.pg_id
-            
         data = []
         headers = []
         filename = f"{report_type}_report"
         
         if report_type == 'attendance':
             from attendance.models import Attendance
-            qs = Attendance.objects.all().order_by('-timestamp')
-            if pg_id:
-                qs = qs.filter(resident__room__pg_id=pg_id)
+            qs = Attendance.objects.filter(
+                resident__room__pg_id__in=pg_ids,
+            ).order_by('-timestamp')
             headers = ['Resident', 'Room', 'Type', 'Timestamp']
             data = [[a.resident.name, getattr(a.resident.room, 'room_number', 'N/A') if getattr(a.resident, 'room', None) else 'N/A', a.scan_type, a.timestamp.strftime('%Y-%m-%d %H:%M:%S')] for a in qs]
             
         elif report_type == 'meals':
-            qs = MealAnalyticsLog.objects.all().order_by('-timestamp')
-            if pg_id:
-                qs = qs.filter(resident__room__pg_id=pg_id)
+            qs = MealAnalyticsLog.objects.filter(
+                resident__room__pg_id__in=pg_ids,
+            ).order_by('-timestamp')
             headers = ['Resident', 'Meal Type', 'Timestamp']
             data = [[m.resident.name, m.meal_type, m.timestamp.strftime('%Y-%m-%d %H:%M:%S')] for m in qs]
             
         elif report_type == 'inventory':
             from inventory.models import InventoryItem
-            qs = InventoryItem.objects.all()
-            if pg_id:
-                qs = qs.filter(pg_id=pg_id)
+            qs = InventoryItem.objects.filter(pg_id__in=pg_ids)
             headers = ['Item Name', 'Current Stock', 'Minimum Stock', 'Unit', 'Status']
             data = [[i.name, i.current_stock, i.minimum_stock, i.unit, 'Critical' if i.current_stock < i.minimum_stock else 'Healthy'] for i in qs]
             
         elif report_type == 'residents':
             from residents.models import Resident
-            qs = Resident.objects.all()
-            if pg_id:
-                qs = qs.filter(room__pg_id=pg_id)
+            qs = Resident.objects.filter(room__pg_id__in=pg_ids)
             headers = ['Name', 'Phone', 'Room', 'Status', 'Join Date']
-            data = [[r.name, r.phone, getattr(r.room, 'room_number', 'N/A') if getattr(r, 'room', None) else 'N/A', r.status, r.created_at.strftime('%Y-%m-%d') if r.created_at else ''] for r in qs]
+            # The model has no `created_at` — it crashed the whole export.
+            data = [[r.name, r.phone, getattr(r.room, 'room_number', 'N/A') if getattr(r, 'room', None) else 'N/A', r.status, r.joining_date.strftime('%Y-%m-%d') if r.joining_date else ''] for r in qs]
             
         elif report_type == 'billing':
             from billing.models import Subscription
-            qs = Subscription.objects.all()
-            if pg_id:
-                qs = qs.filter(pg_id=pg_id)
-            headers = ['Resident', 'Plan', 'Start Date', 'End Date', 'Status']
-            data = [[getattr(s.resident, 'name', 'N/A'), s.plan, s.start_date.strftime('%Y-%m-%d'), s.end_date.strftime('%Y-%m-%d'), s.status] for s in qs]
+            qs = Subscription.objects.filter(pg_id__in=pg_ids)
+            headers = ['Property', 'Plan', 'Start Date', 'End Date', 'Status']
+            # A Subscription has no `resident` — it belongs to a property.
+            data = [[s.pg.name, s.plan, s.start_date.strftime('%Y-%m-%d') if s.start_date else '', s.end_date.strftime('%Y-%m-%d') if s.end_date else '', s.status] for s in qs]
             
         else:
             return Response({'error': 'Invalid report type'}, status=400)
@@ -492,7 +499,9 @@ def export_data(request):
             return response
             
         return Response({'error': 'Invalid format'}, status=400)
-    except Exception as e:
+    except Exception:
+        # Traceback goes to the server log only — echoing str(e) to the
+        # client can leak query fragments and model internals.
         import traceback
         traceback.print_exc()
-        return Response({'error': str(e)}, status=500)
+        return Response({'error': 'Export failed'}, status=500)

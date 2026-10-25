@@ -1,13 +1,36 @@
 import os
+import sys
 from pathlib import Path
 
 import dj_database_url
+from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+# Captured before load_dotenv: a DATABASE_URL already in the process
+# environment (CI, a container) is an explicit choice and must survive both
+# the .env load and the test override below. A URL *from* .env is just this
+# machine's local config and must not drag tests onto it.
+EXTERNAL_DATABASE_URL = os.environ.get('DATABASE_URL')
+
 load_dotenv(BASE_DIR / '.env')
 
-SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', 'django-insecure-dev-only-key-change-in-production')
+# No insecure fallback: a predictable default key signs session cookies and
+# JWTs, so anyone who knows the source could forge them. .env (local) or the
+# platform environment (production) must supply a real key.
+SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY')
+if not SECRET_KEY:
+    if 'pytest' in sys.modules:
+        # The suite signs no production tokens; a fixed value keeps pytest
+        # runnable with no environment configured at all.
+        SECRET_KEY = 'pytest-only-not-a-production-secret'
+    else:
+        raise ImproperlyConfigured(
+            "DJANGO_SECRET_KEY is not set. Generate one with "
+            "python -c \"import secrets; print(secrets.token_urlsafe(50))\" "
+            "and put it in .env (local) or the platform environment."
+        )
 DEBUG = os.environ.get('DJANGO_DEBUG', '0') == '1'
 
 ALLOWED_HOSTS = os.environ.get(
@@ -78,6 +101,37 @@ DATABASES = {
         conn_health_checks=True,
     )
 }
+
+# The local .env points DATABASE_URL at the live Supabase instance, so the
+# test suite used to run against a production database server (slow, flaky,
+# and one typo away from touching real rows). Under pytest the suite falls
+# back to its own throwaway SQLite — but only when no DATABASE_URL was given
+# to the process itself: CI hands the suite its Postgres service through that
+# variable on purpose, and an explicit environment choice wins over both the
+# .env and this fallback. 'pytest' is already in sys.modules by the time
+# pytest-django loads this module.
+if 'pytest' in sys.modules:
+    # PBKDF2 at production cost spent most of a suite run hashing fixture
+    # passwords; tests never assert on hash strength (Django's own test suite
+    # uses this hasher for the same reason).
+    PASSWORD_HASHERS = ['django.contrib.auth.hashers.MD5PasswordHasher']
+    # Throttling (and anything else cache-backed) must never reach a real
+    # Redis from the suite: a counter left over from yesterday's run would
+    # 429 today's tests. A process-local cache, additionally wiped per test
+    # in conftest.py.
+    CACHES = {
+        'default': {
+            'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+            'LOCATION': 'pytest-only',
+        }
+    }
+    if not EXTERNAL_DATABASE_URL:
+        DATABASES = {
+            'default': {
+                'ENGINE': 'django.db.backends.sqlite3',
+                'NAME': BASE_DIR / 'test.sqlite3',
+            }
+        }
 
 REDIS_URL = os.environ.get('REDIS_URL', None)
 # apitxt.com transactional SMS: used to send phone-OTP codes at signup.

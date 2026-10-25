@@ -83,3 +83,21 @@ def scoped_pg_ids(user, min_plan='BASIC'):
     needed = plan_rank(min_plan)
     entitled = {s.pg_id for s in _active_subs(base) if plan_rank(s.plan) >= needed}
     return [pg for pg in base if pg in entitled]
+
+
+def ensure_pg_in_scope(user, pg, field='pg'):
+    """Validate a tenant FK taken from a request payload.
+
+    Raises ``ValidationError`` unless ``pg`` is a property ``user`` may write
+    into: everything they own, or the single one they are assigned to.
+    Payload FKs used to be trusted as-is, so a create could land rows inside
+    a foreign property (and staff querysets would then never show them back
+    to their real owner). ``None`` passes through — the models allow an
+    unassigned row, and such a row is invisible to every scoped queryset.
+    """
+    if pg is None:
+        return pg
+    if pg.id not in scoped_pg_ids(user, 'BASIC'):
+        from rest_framework import serializers
+        raise serializers.ValidationError({field: 'You do not have access to this property.'})
+    return pg

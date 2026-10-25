@@ -22,6 +22,9 @@ const api = axios.create({
   baseURL,
 });
 
+// Shared slot for the in-flight token refresh (see the 401 branch below).
+let refreshPromise = null;
+
 api.interceptors.request.use((config) => {
   // Remove leading slash so it appends to baseURL properly
   if (config.url && config.url.startsWith('/')) {
@@ -57,29 +60,65 @@ api.interceptors.response.use(
     }
     if (error.response?.status === 401 && !originalRequest._retry && !originalRequest.url.includes('login')) {
       originalRequest._retry = true;
-      try {
-        const refreshToken = useAuthStore.getState().refreshToken;
-        if (!refreshToken) throw new Error("No refresh token");
+      // One refresh at a time. The backend rotates on every use
+      // (SIMPLE_JWT.ROTATE_REFRESH_TOKENS) and blacklists the old token, so
+      // a page whose four queries all come back 401 used to fire four
+      // refreshes: the first won and rotated, the other three presented the
+      // now-dead token and logged the user out mid-session. All concurrent
+      // 401s now await the same promise, and the rotated refresh token from
+      // the response is persisted — keeping the old one guaranteed the NEXT
+      // refresh would fail too.
+      if (!refreshPromise) {
+        refreshPromise = (async () => {
+          try {
+            const refreshToken = useAuthStore.getState().refreshToken;
+            if (!refreshToken) throw new Error('No refresh token');
 
-        // baseURL already ends with '/', so appending '/refresh/' blindly
-        // produced '/api//refresh/': a 404 that logged every user out the
-        // moment their access token expired.
-        const refreshURL = `${api.defaults.baseURL.replace(/\/+$/, '')}/refresh/`;
-        const res = await axios.post(refreshURL, {
-          refresh: refreshToken
-        });
-        
-        useAuthStore.getState().setTokens(res.data.access, refreshToken); // Sometimes refresh token is also rotated
-        originalRequest.headers.Authorization = `Bearer ${res.data.access}`;
+            // baseURL already ends with '/', so appending '/refresh/' blindly
+            // produced '/api//refresh/': a 404 that logged every user out the
+            // moment their access token expired.
+            const refreshURL = `${api.defaults.baseURL.replace(/\/+$/, '')}/refresh/`;
+            const res = await axios.post(refreshURL, {
+              refresh: refreshToken,
+            });
+            const nextRefresh = res.data.refresh || refreshToken;
+            useAuthStore.getState().setTokens(res.data.access, nextRefresh);
+            return res.data.access;
+          } catch (err) {
+            useAuthStore.getState().logout();
+            window.location.href = '/login';
+            throw err;
+          } finally {
+            // Cleared either way: success so the next expiry starts fresh,
+            // failure so a later attempt is not chained to a dead promise.
+            refreshPromise = null;
+          }
+        })();
+      }
+      try {
+        const access = await refreshPromise;
+        originalRequest.headers.Authorization = `Bearer ${access}`;
         return api(originalRequest);
       } catch (err) {
-        useAuthStore.getState().logout();
-        window.location.href = '/login';
         return Promise.reject(err);
       }
     }
     return Promise.reject(error);
   }
 );
+
+// Errors logged to the console keep their axios `config` — which carries the
+// Authorization header (and, on a refresh failure, the refresh token). Browser
+// consoles are readable by anyone at the machine and by anything that can
+// read a page's logs, so log the useful, secret-free parts only.
+export const logApiError = (label, err) => {
+  const status = err?.response?.status;
+  const url = err?.config?.url;
+  if (status) {
+    console.error(`[${label}] HTTP ${status}`, url ?? '');
+  } else {
+    console.error(`[${label}]`, err?.message ?? 'request failed');
+  }
+};
 
 export default api;

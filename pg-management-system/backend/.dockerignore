@@ -1,12 +1,24 @@
+# Never let local secrets or state into the image: `COPY . .` would otherwise
+# risk baking this machine's environment files into every image built from
+# this folder — and images get tagged, pushed, and shared. The compose file
+# passes configuration through the environment instead.
+# (.env.* covers .env, .env.local, .env.production…; the template is kept.)
+.env
+.env.*
+!.env.example
+
+# Build/test/runtime state that must not ship either.
 __pycache__/
 *.py[cod]
 *$py.class
-.env
 .venv/
 env/
 venv/
 ENV/
-media/
-static/
 .pytest_cache/
 db.sqlite3
+test.sqlite3
+media/
+static/
+staticfiles/
+*.log

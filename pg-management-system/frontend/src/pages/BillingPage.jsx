@@ -68,12 +68,15 @@ const BillingPage = () => {
 
   const invalidateAll = () => { queryClient.invalidateQueries(['subscriptions']); queryClient.invalidateQueries(['billing-history']); };
 
-  const upgradeMutation = useMutation({ mutationFn: (plan) => api.post('/billing/subscription/upgrade/', { pg_id: selectedPg, plan }), onSuccess: () => { invalidateAll(); setActionSuccess('Plan upgraded!'); }, onError: (e) => setActionError(e.response?.data?.error || 'Failed.') });
+  // Paid upgrades go through runCheckout (create-order → Razorpay): the
+  // backend refuses POST /subscription/upgrade/ with 402.
   // A property with no subscription row yet has nothing to upgrade: the backend
   // rejects `upgrade` with a 404 in that case, so the free Basic plan has to go
   // through `purchase`, which is the endpoint that creates the first row.
   const purchaseMutation = useMutation({ mutationFn: (plan) => api.post('/billing/subscription/purchase/', { pg_id: selectedPg, plan }), onSuccess: () => { invalidateAll(); setActionSuccess('Plan activated!'); }, onError: (e) => setActionError(e.response?.data?.error || 'Failed.') });
   const downgradeMutation = useMutation({ mutationFn: (plan) => api.post('/billing/subscription/downgrade/', { pg_id: selectedPg, plan }), onSuccess: () => { invalidateAll(); setActionSuccess('Plan downgraded.'); }, onError: (e) => setActionError(e.response?.data?.error || 'Failed.') });
+  // BASIC-only: the backend refuses this endpoint with 402 for paid tiers,
+  // which renew through runCheckout instead (see handleRenew).
   const renewMutation = useMutation({ mutationFn: () => api.post('/billing/subscription/renew/', { pg_id: selectedPg }), onSuccess: () => { invalidateAll(); setActionSuccess('Subscription renewed!'); }, onError: (e) => setActionError(e.response?.data?.error || 'Failed.') });
   const cancelMutation = useMutation({ mutationFn: () => api.post('/billing/subscription/cancel/', { pg_id: selectedPg }), onSuccess: () => { invalidateAll(); setActionSuccess('Subscription cancelled.'); }, onError: (e) => setActionError(e.response?.data?.error || 'Failed.') });
 
@@ -86,9 +89,14 @@ const BillingPage = () => {
   /**
    * What the backend will actually collect for this change. A new plan costs
    * the full price; an upgrade costs only the difference; a downgrade (or the
-   * free tier) costs nothing and never reaches Razorpay.
+   * free tier) costs nothing and never reaches Razorpay. A renewal (same tier
+   * as the stored subscription) costs the full price — the server quotes the
+   * same figure in _amount_due_paise, so the two always agree.
    */
-  const amountDue = (planName) => Math.max((PLAN_PRICE[planName] ?? 0) - currentPrice, 0);
+  const amountDue = (planName) => {
+    if (activeSub && activeSub.plan === planName) return PLAN_PRICE[planName] ?? 0;
+    return Math.max((PLAN_PRICE[planName] ?? 0) - currentPrice, 0);
+  };
 
   /**
    * Runs the paid flow: ask the backend for an order, open Razorpay, then let
@@ -134,6 +142,19 @@ const BillingPage = () => {
     }
   };
 
+  /**
+   * Renewing: BASIC is free so it takes the no-gateway endpoint; every paid
+   * tier opens Razorpay — create-order prices a same-plan renewal at the full
+   * plan amount, and verification adds 30 days on top of the current end date.
+   */
+  const handleRenew = () => {
+    setActionError('');
+    setActionSuccess('');
+    if (payingPlan) return;
+    if ((PLAN_PRICE[activeSub.plan] ?? 0) === 0) renewMutation.mutate();
+    else runCheckout(activeSub.plan);
+  };
+
   const handlePlanAction = (target) => {
     setActionError('');
     setActionSuccess('');
@@ -164,6 +185,11 @@ const BillingPage = () => {
         message: `Downgrade to ${target}? Some features may be restricted.`,
         action: () => downgradeMutation.mutate(target),
       });
+    } else if (!activeSub.is_active) {
+      // Same tier on an expired/cancelled subscription: the card doubles as
+      // the renew button, since the "Renew +30d" control only renders while
+      // the subscription is active.
+      handleRenew();
     }
   };
 
@@ -208,7 +234,7 @@ const BillingPage = () => {
             </div>
             {activeSub?.is_active && (
               <div className="grid w-full shrink-0 grid-cols-2 gap-2 sm:flex sm:w-auto">
-                <button onClick={() => { setActionError(''); setActionSuccess(''); renewMutation.mutate(); }} disabled={renewMutation.isPending} className="btn btn-secondary">Renew +30d</button>
+                <button onClick={handleRenew} disabled={payingPlan !== null || renewMutation.isPending} className="btn btn-secondary">{payingPlan === activeSub.plan ? 'Opening payment…' : 'Renew +30d'}</button>
                 {activeSub.status !== 'CANCELLED' && (
                   <button onClick={() => { setActionError(''); setActionSuccess(''); setConfirmModal({ isOpen: true, title: 'Cancel Subscription', message: 'Lose premium benefits after end date?', action: () => cancelMutation.mutate() }); }} disabled={cancelMutation.isPending} className="btn btn-danger">Cancel</button>
                 )}
@@ -222,11 +248,13 @@ const BillingPage = () => {
               const isActive = currentPlan === plan.name;
               const isUpgrade = activeSub?.is_active && planRank[plan.name] > planRank[activeSub.plan];
               const isDowngrade = activeSub?.is_active && planRank[plan.name] < planRank[activeSub.plan];
+              const isRenewal = !!activeSub && activeSub.plan === plan.name && !activeSub.is_active;
               const due = amountDue(plan.name);
               const isPaying = payingPlan === plan.name;
 
               let btnText = due > 0 ? `Pay ₹${due.toLocaleString('en-IN')}` : 'Get Started';
               if (isActive) btnText = 'Current Plan';
+              else if (isRenewal) btnText = due > 0 ? `Renew · ₹${due.toLocaleString('en-IN')}` : 'Renew Free';
               else if (isUpgrade) btnText = due > 0 ? `Upgrade · ₹${due.toLocaleString('en-IN')}` : 'Upgrade';
               else if (isDowngrade) btnText = 'Downgrade';
 
@@ -243,8 +271,11 @@ const BillingPage = () => {
                       <span className="text-sm text-gray-500">/mo</span>
                     </div>
                     <p className="mt-1.5 text-xs text-gray-500">{plan.description}</p>
-                    {!isActive && due > 0 && currentPrice > 0 && (
+                    {!isActive && due > 0 && currentPrice > 0 && !isRenewal && (
                       <p className="mt-1 text-[11px] text-gray-500">Charged today, the difference from your current plan</p>
+                    )}
+                    {isRenewal && due > 0 && (
+                      <p className="mt-1 text-[11px] text-gray-500">Another 30 days of {plan.label}, charged today</p>
                     )}
                   </div>
                   <ul className="mb-4 flex-1 space-y-2 sm:mb-5">
@@ -257,7 +288,7 @@ const BillingPage = () => {
                   </ul>
                   <button
                     onClick={() => handlePlanAction(plan.name)}
-                    disabled={isActive || isPaying || payingPlan !== null || downgradeMutation.isPending || upgradeMutation.isPending || purchaseMutation.isPending}
+                    disabled={isActive || isPaying || payingPlan !== null || downgradeMutation.isPending || purchaseMutation.isPending}
                     className={`w-full py-2 text-sm font-medium rounded-md transition disabled:opacity-40 ${isActive ? 'bg-gray-100 text-gray-500 cursor-default' : plan.btnClass}`}
                   >
                     {isPaying ? 'Opening payment…' : btnText}

@@ -33,7 +33,15 @@ def _require_pg_access(user, pg):
     return None
 
 
-class SubscriptionViewSet(viewsets.ModelViewSet):
+class SubscriptionViewSet(viewsets.ReadOnlyModelViewSet):
+    """Read-only collection plus explicit lifecycle actions.
+
+    A subscription's plan/status/dates change only through purchase,
+    upgrade, downgrade, renew and cancel — the four paid ones charge via
+    Razorpay first. The generic create/update/delete of a ModelViewSet
+    would have been a payment bypass (PATCH status=ACTIVE, or plan=PREMIUM
+    for free) and DELETE erases the billing record, so the mixins go.
+    """
     serializer_class = SubscriptionSerializer
     permission_classes = [IsAuthenticated, IsOwnerOrManager]
 
@@ -82,6 +90,15 @@ class SubscriptionViewSet(viewsets.ModelViewSet):
         if Subscription.objects.filter(pg=pg).exists():
             return Response({"error": "Subscription already exists for this PG. Use upgrade/downgrade instead."}, status=400)
 
+        if plan != 'BASIC':
+            # A paid first-purchase must never be free: it runs through
+            # Razorpay (create-order → checkout → verify-payment), where a
+            # subscription with no row is priced at the full plan amount.
+            return Response(
+                {"error": "Paid plans must be purchased through checkout: POST /api/billing/create-order/ with the plan."},
+                status=status.HTTP_402_PAYMENT_REQUIRED,
+            )
+
         prices = {'BASIC': 0.00, 'STANDARD': 3999.00, 'PREMIUM': 7999.00}
         amount = Decimal(str(prices.get(plan, 0.00)))
 
@@ -107,6 +124,9 @@ class SubscriptionViewSet(viewsets.ModelViewSet):
 
     @action(detail=False, methods=['post'], url_path='upgrade')
     def upgrade(self, request):
+        """Paid tiers only change through checkout (create-order → Razorpay →
+        verify-payment). This endpoint validates the request and then refuses
+        it with 402: no verified payment, no upgrade."""
         plan = request.data.get('plan')
         user = request.user
 
@@ -139,24 +159,13 @@ class SubscriptionViewSet(viewsets.ModelViewSet):
         if new_rank <= current_rank:
             return Response({"error": "New plan must be a higher tier for upgrade. Use downgrade if switching to a lower tier."}, status=400)
 
-        prices = {'BASIC': 0.00, 'STANDARD': 3999.00, 'PREMIUM': 7999.00}
-        amount = Decimal(str(prices.get(plan, 0.00) - prices.get(subscription.plan, 0.00)))
-
-        old_plan = subscription.plan
-        subscription.plan = plan
-        subscription.status = Subscription.StatusType.ACTIVE
-        subscription.save()
-
-        SubscriptionHistory.objects.create(
-            pg=subscription.pg,
-            plan=plan,
-            action=SubscriptionHistory.ActionType.UPGRADE,
-            amount=amount,
-            notes=f"Upgraded from {old_plan} to {plan}."
+        # Every upgrade carries a positive price difference, so the plan must
+        # never change here: create-order prices it, Razorpay collects it, and
+        # verify-payment applies it in _apply_verified_plan.
+        return Response(
+            {"error": "Upgrades are paid: POST /api/billing/create-order/ with the target plan."},
+            status=status.HTTP_402_PAYMENT_REQUIRED,
         )
-
-        serializer = self.get_serializer(subscription)
-        return Response(serializer.data)
 
     @action(detail=False, methods=['post'], url_path='downgrade')
     def downgrade(self, request):
@@ -209,6 +218,12 @@ class SubscriptionViewSet(viewsets.ModelViewSet):
 
     @action(detail=False, methods=['post'], url_path='renew')
     def renew(self, request):
+        """Free 30-day extension for the BASIC tier only.
+
+        Paid tiers must never be extended here: they renew through Razorpay
+        (create-order → checkout → verify-payment), which charges the full
+        plan price and extends the same subscription in _apply_verified_plan.
+        """
         user = request.user
         pg_id = request.user.pg_id if user.role != 'OWNER' else request.data.get('pg_id')
 
@@ -229,8 +244,11 @@ class SubscriptionViewSet(viewsets.ModelViewSet):
         except Subscription.DoesNotExist:
             return Response({"error": "No subscription found for this PG. Please purchase first."}, status=404)
 
-        prices = {'BASIC': 0.00, 'STANDARD': 3999.00, 'PREMIUM': 7999.00}
-        amount = Decimal(str(prices.get(subscription.plan, 0.00)))
+        if subscription.plan != 'BASIC':
+            return Response(
+                {"error": "Paid plans renew through checkout: POST /api/billing/create-order/ with your current plan."},
+                status=status.HTTP_402_PAYMENT_REQUIRED,
+            )
 
         base_date = max(subscription.end_date or timezone.now(), timezone.now())
         subscription.end_date = base_date + timedelta(days=30)
@@ -241,7 +259,7 @@ class SubscriptionViewSet(viewsets.ModelViewSet):
             pg=subscription.pg,
             plan=subscription.plan,
             action=SubscriptionHistory.ActionType.RENEW,
-            amount=amount,
+            amount=Decimal('0.00'),
             notes=f"Renewed plan {subscription.plan} for another 30 days."
         )
 
@@ -331,9 +349,15 @@ def _billable_pg(user, pg_id):
 
 
 def _amount_due_paise(pg, plan):
-    """Full price for a new plan, the difference for an upgrade, 0 to downgrade."""
+    """Full price for a new plan and for a renewal of the current one, the
+    difference for an upgrade, 0 to downgrade."""
     target = PLAN_PRICES_PAISE.get(plan, 0)
     sub = Subscription.objects.filter(pg=pg).first()
+    if sub is not None and sub.plan == plan:
+        # Renewal: another 30 days of the same tier costs its full price.
+        # Pricing it as a "difference" (₹0) is what kept the renew button
+        # from ever reaching the gateway.
+        return target
     current = PLAN_PRICES_PAISE.get(sub.plan, 0) if sub else 0
     return max(target - current, 0)
 
@@ -386,6 +410,9 @@ def create_order(request):
 
     Body: { "pg_id": <int>, "plan": "STANDARD" | "PREMIUM" }
     Returns: { "order_id", "amount" (paise), "currency" }
+
+    `plan` equal to the stored subscription plan means a renewal: it is
+    charged the full plan price, not ₹0 (see _amount_due_paise).
     """
     plan = request.data.get('plan')
     if plan not in PLAN_PRICES_PAISE:

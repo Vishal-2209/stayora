@@ -4,6 +4,26 @@ import toast from 'react-hot-toast';
 import api from '../../services/api';
 import Modal from '../../components/Modal';
 
+// The owner hands these passwords out as real logins: generate them with a
+// CSPRNG (Math.random is predictable) and guarantee the class mix the
+// backend's validators require — length ≥ 8, upper + lower + digit, never all
+// digits — so "Generate" can never produce something the API rejects.
+// Ambiguous 0/O/1/l/I are left out so a human retyping it cannot misread it.
+const PW_UPPER = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+const PW_LOWER = 'abcdefghijkmnpqrstuvwxyz';
+const PW_DIGIT = '23456789';
+const pwRand = (set) => set[crypto.getRandomValues(new Uint32Array(1))[0] % set.length];
+const generatePassword = () => {
+  const all = PW_UPPER + PW_LOWER + PW_DIGIT;
+  const chars = [pwRand(PW_UPPER), pwRand(PW_LOWER), pwRand(PW_DIGIT),
+    ...Array.from({ length: 8 }, () => pwRand(all))];
+  for (let i = chars.length - 1; i > 0; i--) {
+    const j = crypto.getRandomValues(new Uint32Array(1))[0] % (i + 1);
+    [chars[i], chars[j]] = [chars[j], chars[i]];
+  }
+  return chars.join('');
+};
+
 const StaffForm = ({ isOpen, onClose, staffId }) => {
   const isEditMode = !!staffId;
   const queryClient = useQueryClient();
@@ -17,6 +37,10 @@ const StaffForm = ({ isOpen, onClose, staffId }) => {
     pg: '',
     password: ''
   });
+  // Declared before the effect below uses them: the modal resets both when it
+  // opens in create mode, and the username auto-generator depends on them too.
+  const [usernameEdited, setUsernameEdited] = useState(false);
+  const [suffix] = useState(() => Math.floor(10 + Math.random() * 90));
 
   const { data: pgs } = useQuery({
     queryKey: ['pgs'],
@@ -44,10 +68,14 @@ const StaffForm = ({ isOpen, onClose, staffId }) => {
         });
       }, 0);
     } else if (!isEditMode && isOpen) {
-        setFormData({
-            username: '', email: '', first_name: '', last_name: '', role: 'MANAGER', pg: '', password: ''
-        });
-        setUsernameEdited(false);
+        // Deferred like the edit branch above: a synchronous setState here
+        // would re-render mid-effect (react-hooks/set-state-in-effect).
+        setTimeout(() => {
+            setFormData({
+                username: '', email: '', first_name: '', last_name: '', role: 'MANAGER', pg: '', password: ''
+            });
+            setUsernameEdited(false);
+        }, 0);
     }
   }, [staffMember, isEditMode, isOpen]);
 
@@ -67,12 +95,16 @@ const StaffForm = ({ isOpen, onClose, staffId }) => {
       onClose();
     },
     onError: (err) => {
-      toast.error(err.response?.data?.detail || 'Failed to save staff member.');
+      const data = err.response?.data;
+      // Field errors (e.g. the backend's password policy) arrive as
+      // { field: [messages] } — show the first message rather than hiding a
+      // perfectly good explanation behind a generic toast.
+      const firstFieldMsg = data && typeof data === 'object'
+        ? Object.values(data).flat().find(v => typeof v === 'string')
+        : null;
+      toast.error(data?.detail || firstFieldMsg || 'Failed to save staff member.');
     }
   });
-
-  const [usernameEdited, setUsernameEdited] = useState(false);
-  const [suffix] = useState(() => Math.floor(10 + Math.random() * 90));
 
   useEffect(() => {
     if (!isEditMode && !usernameEdited && isOpen) {
@@ -208,7 +240,7 @@ const StaffForm = ({ isOpen, onClose, staffId }) => {
                 />
                 <button
                   type="button"
-                  onClick={() => setFormData(prev => ({ ...prev, password: Math.random().toString(36).slice(-8) }))}
+                  onClick={() => setFormData(prev => ({ ...prev, password: generatePassword() }))}
                   className="bg-gray-100 hover:bg-gray-200 text-gray-700 px-4 py-2 rounded-lg text-sm font-semibold border border-gray-200 transition whitespace-nowrap"
                 >
                   Generate

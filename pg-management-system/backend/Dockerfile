@@ -6,11 +6,13 @@ ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
 
 # Install system dependencies
-# InsightFace and OpenCV require specific system libraries
+# InsightFace and OpenCV require specific system libraries.
+# gosu drops root after the entrypoint's migration/collectstatic steps.
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
     libgl1 \
     libglib2.0-0 \
+    gosu \
     && rm -rf /var/lib/apt/lists/*
 
 # Set working directory
@@ -32,6 +34,13 @@ COPY . .
 COPY entrypoint.sh /entrypoint.sh
 RUN sed -i 's/\r$//' /entrypoint.sh
 RUN chmod +x /entrypoint.sh
+
+# The entrypoint starts as root only so it can fix ownership on volume
+# mounts; entrypoint.sh drops to this account via gosu before gunicorn, so
+# the process handling uploads never runs as uid 0.
+RUN useradd --system --no-create-home appuser \
+    && mkdir -p /app/media /app/staticfiles \
+    && chown -R appuser:appuser /app/media /app/staticfiles
 
 # Expose port 8000
 EXPOSE 8000

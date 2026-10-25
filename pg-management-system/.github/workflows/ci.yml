@@ -69,7 +69,9 @@ jobs:
         DATABASE_URL: postgres://pguser:pgpassword@localhost:5432/pgpulse
         REDIS_URL: redis://localhost:6379/1
         DJANGO_SETTINGS_MODULE: core.settings
-        SECRET_KEY: test-secret-key
+        # settings.py refuses to boot without this (no insecure default left
+        # behind). The old `SECRET_KEY:` name was never read by Django.
+        DJANGO_SECRET_KEY: ci-only-not-a-production-secret
       run: uv run pytest
 
   docker-build-verification:

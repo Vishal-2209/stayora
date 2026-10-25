@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import api from '../services/api';
+import api, { logApiError } from '../services/api';
 import Modal from '../components/Modal';
 
 const DAYS_OF_WEEK = [
@@ -44,7 +44,9 @@ const MenuFormModal = ({ isOpen, onClose, menuId, initialPgId, initialDay, initi
   // Reset or initialize state
   useEffect(() => {
     if (!isOpen) {
-      setErrorMsg('');
+      // Deferred so the close does not trigger a synchronous re-render
+      // mid-effect (react-hooks/set-state-in-effect).
+      setTimeout(() => setErrorMsg(''), 0);
       return;
     }
     
@@ -60,10 +62,15 @@ const MenuFormModal = ({ isOpen, onClose, menuId, initialPgId, initialDay, initi
         }
       }, 0);
     } else if (!isEditMode) {
-      setPgId(initialPgId || (pgs && pgs.length > 0 ? pgs[0].id.toString() : ''));
-      setDayOfWeek(initialDay || '');
-      setMealType(initialMealType || '');
-      setItems([{ id: null, item_name: '' }]);
+      // Deferred like the edit branch: preselecting the first PG must not
+      // re-render synchronously inside the effect, and `pgs` only arrives
+      // after this effect has already run once.
+      setTimeout(() => {
+        setPgId(initialPgId || (pgs && pgs.length > 0 ? pgs[0].id.toString() : ''));
+        setDayOfWeek(initialDay || '');
+        setMealType(initialMealType || '');
+        setItems([{ id: null, item_name: '' }]);
+      }, 0);
     }
   }, [isOpen, isEditMode, menu, initialPgId, initialDay, initialMealType, pgs]);
 
@@ -75,7 +82,7 @@ const MenuFormModal = ({ isOpen, onClose, menuId, initialPgId, initialDay, initi
       onClose();
     },
     onError: (err) => {
-      console.error(err);
+      logApiError('menu-form', err);
       if (err.response?.data) {
         const data = err.response.data;
         if (Array.isArray(data)) {

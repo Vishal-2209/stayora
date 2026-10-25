@@ -10,6 +10,9 @@ dist/
 # Env
 .env
 .env.*
+# …but the documented template (.env.example holds no real values) must be
+# able to ship with the repo — negations only apply if they come last.
+!.env.example
 
 # Django
 db.sqlite3

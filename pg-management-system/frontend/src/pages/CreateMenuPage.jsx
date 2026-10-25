@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import api from '../services/api';
+import api, { logApiError } from '../services/api';
 
 const DAYS_OF_WEEK = [
   { value: 'MONDAY', label: 'Monday' },
@@ -45,7 +45,7 @@ const CreateMenuPage = () => {
       navigate('/menus');
     },
     onError: (err) => {
-      console.error(err);
+      logApiError('create-menu', err);
       if (err.response && err.response.data) {
         const data = err.response.data;
         if (Array.isArray(data)) {

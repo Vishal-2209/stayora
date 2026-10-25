@@ -9,7 +9,8 @@ NOTE: without `--wipe` the resident/attendance rows are appended, so running it
 twice will duplicate them. Prefer `--wipe` for a repeatable, clean result.
 
 Creates:
-    * the owner login            → vishalaidasani / admin123  (vishal@va7.dev)
+    * the owner login            → vishalaidasani  (vishal@va7.dev; the demo
+      password is set only when this script first creates the account)
     * 5 sample PGs + rooms + staff (a manager and a chef)
     * ~30 residents with profiles
     * weekly menus (7 days x 3 meals) and menu items
@@ -29,6 +30,7 @@ os.environ.setdefault("DJANGO_SETTINGS_MODULE", "core.settings")
 django.setup()
 
 from django.contrib.auth import get_user_model  # noqa: E402
+from django.conf import settings  # noqa: E402
 from django.core.management import call_command  # noqa: E402
 from django.utils import timezone  # noqa: E402
 
@@ -209,7 +211,7 @@ PLANS = [Subscription.PlanType.BASIC, Subscription.PlanType.STANDARD,
 
 
 def seed_owner():
-    owner, _ = User.objects.get_or_create(
+    owner, created = User.objects.get_or_create(
         username="vishalaidasani",
         defaults={
             "email": "vishal@va7.dev",
@@ -220,14 +222,14 @@ def seed_owner():
             "is_superuser": True,
         },
     )
-    owner.email = "vishal@va7.dev"
-    owner.first_name = "Vishal"
-    owner.last_name = "Aidasani"
-    owner.role = User.Role.OWNER
-    owner.is_staff = True
-    owner.is_superuser = True
-    owner.set_password("admin123")
-    owner.save()
+    if created:
+        # Password and staff flags only on FIRST creation. This function used
+        # to re-apply them on every run, so re-seeding silently reset the
+        # account back to admin123 and re-granted superuser even after the
+        # password was changed or the account demoted — a backdoor that any
+        # re-run reopened.
+        owner.set_password("admin123")
+        owner.save()
     return owner
 
 
@@ -498,12 +500,22 @@ def seed_subscriptions(pgs):
 
 
 def main():
+    # Demo seeding writes a known superuser login and fake residents: on a
+    # production settings module that is a backdoor, not a fixture. The
+    # scripts are for local development only, where DEBUG is on.
+    if not settings.DEBUG:
+        sys.exit(
+            "Refusing to seed: DJANGO_DEBUG is off, so this looks like a "
+            "production settings module. Demo accounts (incl. a superuser) "
+            "must never be written to live data."
+        )
+
     if "--wipe" in sys.argv:
         print("Wiping database…")
         call_command("flush", interactive=False, verbosity=0)
 
     owner = seed_owner()
-    print(f"Owner: {owner.username} / admin123  ({owner.email})")
+    print(f"Owner: {owner.username}  ({owner.email})")
 
     pgs = seed_pgs(owner)
     print(f"PGs: {len(pgs)}  ·  rooms: {Room.objects.count()}")

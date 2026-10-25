@@ -17,6 +17,8 @@ import logging
 import secrets
 from rest_framework import viewsets
 from rest_framework.exceptions import PermissionDenied
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError as DjangoValidationError
 
 User = get_user_model()
 logger = logging.getLogger(__name__)
@@ -55,6 +57,20 @@ def _new_code():
     return f'{secrets.randbelow(1_000_000):06d}'
 
 
+def _password_policy_error(password):
+    """Apply AUTH_PASSWORD_VALIDATORS to an API-supplied password.
+
+    The validators were configured in settings but only the Django admin ever
+    ran them: the signup endpoints accepted any string six characters long
+    ("123456" included). Returns the policy message, or None if it passes.
+    """
+    try:
+        validate_password(password)
+    except DjangoValidationError as exc:
+        return ' '.join(exc.messages)
+    return None
+
+
 def _issue_otp(phone, purpose='SIGNUP'):
     """Create a fresh code row and return it. Caller handles the SMS send."""
     # A resend invalidates every earlier code for this phone, so only the most
@@ -86,9 +102,11 @@ class SignupStartView(APIView):
         if not email or '@' not in email:
             return Response({'error': 'Enter a valid email address.'},
                             status=status.HTTP_400_BAD_REQUEST)
-        if len(password) < 6:
-            return Response({'error': 'Password must be at least 6 characters.'},
-                            status=status.HTTP_400_BAD_REQUEST)
+        # Fail fast — before an SMS is spent — on the same policy the admin
+        # enforces (length, common/numeric patterns, similarity to the email).
+        pwd_err = _password_policy_error(password)
+        if pwd_err:
+            return Response({'error': pwd_err}, status=status.HTTP_400_BAD_REQUEST)
 
         if User.objects.filter(email=email).exists():
             return Response({'error': 'An account with this email already exists.'},
@@ -149,10 +167,16 @@ class SignupVerifyView(APIView):
                             status=status.HTTP_400_BAD_REQUEST)
 
         # Code is correct , but the payload must still be complete and unique,
-        # otherwise a correct code alone would create a half-registered account.
-        if not email or '@' not in email or len(password) < 6:
-            return Response({'error': 'Email and a password of at least 6 characters are required.'},
+        # otherwise a correct code alone would create a half-registered
+        # account. Password policy is re-checked here (not only at start):
+        # a client may skip that step entirely. Checked *before* the OTP is
+        # consumed, so fixing the password does not burn the code.
+        if not email or '@' not in email:
+            return Response({'error': 'An email address is required.'},
                             status=status.HTTP_400_BAD_REQUEST)
+        pwd_err = _password_policy_error(password)
+        if pwd_err:
+            return Response({'error': pwd_err}, status=status.HTTP_400_BAD_REQUEST)
         if User.objects.filter(email=email).exists():
             return Response({'error': 'An account with this email already exists.'},
                             status=status.HTTP_400_BAD_REQUEST)
@@ -235,6 +259,25 @@ class StaffViewSet(viewsets.ModelViewSet):
     serializer_class = StaffSerializer
     permission_classes = (IsAuthenticated,)
 
+    def _validate_pg(self, pg):
+        """The property a staffer is filed under must belong to the caller.
+
+        The payload's ``pg`` used to be trusted as-is, so an owner could
+        attach created staff to someone else's property — and since
+        ``pg`` is what pins a manager/chef to their data, that is a direct
+        route into another tenant's rows.
+        """
+        if pg is None:
+            # "No Property Assigned" is a real option in the staff form; such
+            # a user's querysets all resolve empty, so there is nothing to
+            # scope. The hole was only ever a *foreign* property id.
+            return
+        if self.request.user.role == User.Role.OWNER:
+            if pg.owner_id != self.request.user.id:
+                raise PermissionDenied("You can only assign staff to your own properties.")
+        elif pg.id != self.request.user.pg_id:
+            raise PermissionDenied("You do not have access to this property.")
+
     def get_queryset(self):
         user = self.request.user
         if user.role != User.Role.OWNER:
@@ -250,7 +293,8 @@ class StaffViewSet(viewsets.ModelViewSet):
         role = serializer.validated_data.get('role')
         if role not in [User.Role.MANAGER, User.Role.CHEF]:
             raise PermissionDenied("Staff role must be MANAGER or CHEF.")
-            
+
+        self._validate_pg(serializer.validated_data.get('pg'))
         serializer.save()
 
     def perform_update(self, serializer):
@@ -260,6 +304,9 @@ class StaffViewSet(viewsets.ModelViewSet):
         role = serializer.validated_data.get('role', getattr(serializer.instance, 'role', None))
         if role not in [User.Role.MANAGER, User.Role.CHEF]:
             raise PermissionDenied("Staff role must be MANAGER or CHEF.")
-            
+
+        # A partial update may not carry `pg`; fall back to the row's current
+        # property so a move to a foreign one is caught either way.
+        self._validate_pg(serializer.validated_data.get('pg', serializer.instance.pg))
         serializer.save()
 

@@ -9,6 +9,17 @@ from billing.models import Subscription
 def api_client():
     return APIClient()
 
+@pytest.fixture(autouse=True)
+def _clear_cache():
+    """Throttle windows and OTP resend cooldowns live in the cache. A suite
+    that fires dozens of authenticated requests in seconds throttles itself
+    once it runs fast enough — start every test with an empty cache instead
+    of sleeping out the 60s window."""
+    from django.core.cache import cache
+    cache.clear()
+    yield
+    cache.clear()
+
 @pytest.fixture
 def test_pg(db):
     pg, _ = PG.objects.get_or_create(

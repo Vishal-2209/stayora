@@ -6,9 +6,11 @@ import { useState } from 'react';
 import toast from 'react-hot-toast';
 import ConfirmModal from '../../components/ConfirmModal';
 import PGForm from './PGForm';
+import useAuthStore from '../../store/useAuthStore';
 
 const PGList = () => {
   const queryClient = useQueryClient();
+  const user = useAuthStore(s => s.user);
   const [selectedIds, setSelectedIds] = useState([]);
   const [confirmModal, setConfirmModal] = useState({ isOpen: false, title: '', message: '', action: null });
   const [isFormOpen, setIsFormOpen] = useState(false);
@@ -59,9 +61,13 @@ const PGList = () => {
         count={pgs?.length}
         subtitle="Every property you run, with its beds and address."
         action={
-          <button onClick={handleCreate} className="btn btn-primary btn-stack">
-            + Add Property
-          </button>
+          // Only owners can add a property — the API refuses anyone else,
+          // and a button that always 403s is worse than no button.
+          user?.role === 'OWNER' && (
+            <button onClick={handleCreate} className="btn btn-primary btn-stack">
+              + Add Property
+            </button>
+          )
         }
       />
       {selectedIds.length > 0 && (

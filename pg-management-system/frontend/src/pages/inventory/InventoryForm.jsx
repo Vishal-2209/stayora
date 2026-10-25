@@ -2,7 +2,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { useEffect } from 'react';
 import toast from 'react-hot-toast';
-import api from '../../services/api';
+import api, { logApiError } from '../../services/api';
 import Modal from '../../components/Modal';
 
 const inputClass = "w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-gray-50 focus:outline-none focus:ring-1 focus:ring-brand-500 focus:border-brand-500 transition";
@@ -38,7 +38,7 @@ const InventoryForm = ({ isOpen, onClose, itemId }) => {
       onClose();
     },
     onError: (err) => {
-      console.error(err);
+      logApiError('inventory-form', err);
       toast.error('Error saving inventory item: ' + JSON.stringify(err.response?.data || err.message));
     }
   });

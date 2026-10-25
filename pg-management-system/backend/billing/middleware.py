@@ -45,9 +45,16 @@ class SubscriptionFeatureMiddleware:
 
                     # 1. PREMIUM restrictions
                     is_premium_path = (
-                        path.startswith('/api/analytics/') or
+                        # The home dashboard summary is deliberately free —
+                        # a Basic account must still open to numbers, not an
+                        # empty page (analytics_app.views explains this).
+                        # Without the carve-out this prefix locked staff out
+                        # of the one screen that is supposed to work unpaid.
+                        (path.startswith('/api/analytics/')
+                         and not path.startswith('/api/analytics/summary/')) or
                         path.startswith('/api/attendance/recognize-face/') or
                         path.startswith('/api/attendance/mark-attendance/') or
+                        path.startswith('/api/face-recognition/scan/') or
                         path.startswith('/api/meal-attendance/report/')
                     )
 

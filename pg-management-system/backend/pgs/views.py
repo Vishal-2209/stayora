@@ -1,4 +1,5 @@
 from rest_framework import viewsets
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import IsAuthenticated
 from .models import PG, Room
 from .serializers import PGSerializer, RoomSerializer
@@ -16,10 +17,12 @@ class PGViewSet(viewsets.ModelViewSet):
         return PG.objects.prefetch_related('rooms').filter(id=self.request.user.pg_id)
 
     def perform_create(self, serializer):
-        if self.request.user.role == 'OWNER':
-            pg = serializer.save(owner=self.request.user)
-        else:
-            pg = serializer.save()
+        # Only an owner may add a property, and the owner column is pinned to
+        # whoever is making the request: the payload used to choose it, which
+        # let a property be filed under (or handed to) any user id.
+        if self.request.user.role != 'OWNER':
+            raise PermissionDenied("Only owners can create properties.")
+        pg = serializer.save(owner=self.request.user)
         # Every new property starts on the free Basic plan. It has no end date
         # because Basic is not a trial: it simply stays until the owner pays
         # for Standard or Premium.

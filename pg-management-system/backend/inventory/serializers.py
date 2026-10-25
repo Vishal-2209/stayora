@@ -1,10 +1,19 @@
 from rest_framework import serializers
 from .models import InventoryItem, ConsumptionRule, PurchaseSuggestion, GroceryItem
+from core.plan import ensure_pg_in_scope
 
 class InventoryItemSerializer(serializers.ModelSerializer):
     class Meta:
         model = InventoryItem
         fields = '__all__'
+
+    def validate_pg(self, value):
+        # This viewset has no perform_create: the payload's property was
+        # taken on trust, foreign rows included.
+        request = self.context.get('request')
+        if request:
+            ensure_pg_in_scope(request.user, value, field='pg')
+        return value
 
 class ConsumptionRuleSerializer(serializers.ModelSerializer):
     meal_name = serializers.CharField(source='meal.name', read_only=True)
@@ -14,6 +23,30 @@ class ConsumptionRuleSerializer(serializers.ModelSerializer):
     class Meta:
         model = ConsumptionRule
         fields = '__all__'
+
+    def validate_meal(self, value):
+        request = self.context.get('request')
+        if request:
+            ensure_pg_in_scope(request.user, value.pg, field='meal')
+        return value
+
+    def validate_inventory_item(self, value):
+        request = self.context.get('request')
+        if request:
+            ensure_pg_in_scope(request.user, value.pg, field='inventory_item')
+        return value
+
+    def validate(self, attrs):
+        # Both sides in scope but on *different* properties would let one
+        # property's meals deduct another's stock (the deduction follows the
+        # rule, not the caller).
+        meal = attrs.get('meal', self.instance.meal if self.instance else None)
+        item = attrs.get('inventory_item', self.instance.inventory_item if self.instance else None)
+        if meal and item and meal.pg_id != item.pg_id:
+            raise serializers.ValidationError(
+                "The meal and the stock item must belong to the same property."
+            )
+        return attrs
 
 
 class GroceryItemSerializer(serializers.ModelSerializer):
@@ -30,6 +63,11 @@ class GroceryItemSerializer(serializers.ModelSerializer):
             pg = request.user.pg
         elif not pg and self.instance:
             pg = self.instance.pg
+
+        # Same gap as menus: an owner could file a grocery row under any
+        # property (perform_create pins everyone else).
+        if pg is not None and request and request.user:
+            ensure_pg_in_scope(request.user, pg, field='pg')
 
         name = attrs.get('name', self.instance.name if self.instance else None)
 

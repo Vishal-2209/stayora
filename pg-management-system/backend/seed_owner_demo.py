@@ -400,6 +400,16 @@ def seed_subscriptions(pgs):
 
 
 def main():
+    # Additive demo rows (fake residents, fixed subscriptions) have no place
+    # in live data; this script is a local-development tool only.
+    from django.conf import settings
+    if not settings.DEBUG:
+        sys.exit(
+            "Refusing to seed: DJANGO_DEBUG is off, so this looks like a "
+            "production settings module. Demo data must never be written to "
+            "live data."
+        )
+
     username = "vishalaidasani"
     if "--owner" in sys.argv:
         username = sys.argv[sys.argv.index("--owner") + 1]

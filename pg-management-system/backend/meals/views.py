@@ -6,7 +6,7 @@ from datetime import datetime
 from rest_framework.permissions import IsAuthenticated
 from .models import Meal, Menu, MealAttendance
 from .serializers import MealSerializer, MenuSerializer, MealAttendanceSerializer
-from core.permissions import IsOwnerOrManager, IsStaffOrChef, RequiresStandardPlan, PlanScopedQuerysetMixin
+from core.permissions import IsOwnerOrManager, IsStaffOrChef, RequiresStandardPlan, RequiresPremiumPlan, PlanScopedQuerysetMixin
 from django_filters.rest_framework import DjangoFilterBackend
 
 class MealViewSet(viewsets.ModelViewSet):
@@ -58,6 +58,11 @@ class MealAttendanceViewSet(viewsets.ModelViewSet):
     def get_permissions(self):
         if self.action in ['create', 'update', 'partial_update', 'destroy']:
             return [IsAuthenticated(), IsOwnerOrManager()]
+        if self.action == 'report':
+            # The multi-day report is a Premium extra (the middleware says
+            # the same — but only for staff, and owners bypass it entirely).
+            # The view now owns the rule for everyone.
+            return [IsAuthenticated(), IsStaffOrChef(), RequiresPremiumPlan()]
         return [IsAuthenticated(), IsStaffOrChef()]
 
     def get_queryset(self):
