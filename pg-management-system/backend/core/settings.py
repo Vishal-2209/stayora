@@ -12,7 +12,7 @@ DEBUG = os.environ.get('DJANGO_DEBUG', '0') == '1'
 
 ALLOWED_HOSTS = os.environ.get(
     'DJANGO_ALLOWED_HOSTS',
-    'localhost,127.0.0.1,backend.stayora.va7.dev,app.stayora.va7.dev,stayora.va7.dev',
+    'localhost,127.0.0.1,staylorabackend.va7.dev,stayoraapp.va7.dev,stayora.va7.dev',
 ).split(',')
 
 INSTALLED_APPS = [
@@ -155,13 +155,13 @@ if not DEBUG:
 CORS_ALLOW_ALL_ORIGINS = False
 CORS_ALLOWED_ORIGINS = os.environ.get(
     'CORS_ALLOWED_ORIGINS',
-    'http://localhost:5173,http://localhost:80,https://app.stayora.va7.dev,https://stayora.va7.dev',
+    'http://localhost:5173,http://localhost:80,https://stayoraapp.va7.dev,https://stayora.va7.dev',
 ).split(',')
 
 # Needed for Django admin + any form POSTs served over HTTPS on the custom domains.
 CSRF_TRUSTED_ORIGINS = os.environ.get(
     'CSRF_TRUSTED_ORIGINS',
-    'https://stayora.va7.dev,https://app.stayora.va7.dev,https://backend.stayora.va7.dev,http://localhost:5173',
+    'https://stayora.va7.dev,https://stayoraapp.va7.dev,https://staylorabackend.va7.dev,http://localhost:5173',
 ).split(',')
 
 # ── Razorpay (Standard Checkout) ─────────────────────────────────────────────
@@ -230,12 +230,16 @@ LOGGING = {
 }
 
 
+# Where the SPA lives (used for links the backend renders, e.g. the admin
+# logo). Overridable: FRONTEND_URL is already part of the deploy config.
+FRONTEND_URL = os.environ.get('FRONTEND_URL', 'https://stayoraapp.va7.dev').rstrip('/')
+
 # Unfold Admin Theme
 UNFOLD = {
     "SITE_TITLE": "Stayora Admin",
     "SITE_HEADER": "Stayora",
     "SITE_SYMBOL": "home",
-    "SITE_LOGO": lambda request: "https://app.stayora.va7.dev/logo.png",
+    "SITE_LOGO": lambda request: f"{FRONTEND_URL}/logo.png",
     "THEME": "light",
     "SHOW_HISTORY": True,
     "SHOW_VIEW_ON_SITE": False,

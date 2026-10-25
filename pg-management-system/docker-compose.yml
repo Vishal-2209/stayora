@@ -38,9 +38,9 @@ services:
       - DJANGO_SETTINGS_MODULE=core.settings
       - DJANGO_DEBUG=0
       - DJANGO_SECRET_KEY=${DJANGO_SECRET_KEY:?Set DJANGO_SECRET_KEY in .env}
-      - DJANGO_ALLOWED_HOSTS=${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1,backend,backend.stayora.va7.dev,app.stayora.va7.dev,stayora.va7.dev}
-      - CORS_ALLOWED_ORIGINS=${CORS_ALLOWED_ORIGINS:-http://localhost,http://localhost:80,https://app.stayora.va7.dev,https://stayora.va7.dev}
-      - CSRF_TRUSTED_ORIGINS=${CSRF_TRUSTED_ORIGINS:-https://stayora.va7.dev,https://app.stayora.va7.dev,https://backend.stayora.va7.dev}
+      - DJANGO_ALLOWED_HOSTS=${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1,backend,staylorabackend.va7.dev,stayoraapp.va7.dev,stayora.va7.dev}
+      - CORS_ALLOWED_ORIGINS=${CORS_ALLOWED_ORIGINS:-http://localhost,http://localhost:80,https://stayoraapp.va7.dev,https://stayora.va7.dev}
+      - CSRF_TRUSTED_ORIGINS=${CSRF_TRUSTED_ORIGINS:-https://stayora.va7.dev,https://stayoraapp.va7.dev,https://staylorabackend.va7.dev}
     depends_on:
       db:
         condition: service_healthy

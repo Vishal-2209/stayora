@@ -2,7 +2,15 @@ import axios from 'axios';
 import useAuthStore from '../store/useAuthStore';
 import usePlanGateStore from '../store/usePlanGateStore';
 
-let baseURL = import.meta.env.VITE_API_URL || (import.meta.env.MODE === 'production' ? 'https://backend.stayora.va7.dev/api/' : 'http://localhost:8000/api/');
+// The API origin is configuration, not code: it comes from VITE_API_URL
+// (set in .env.production for builds, .env for local dev — see DEPLOY.md).
+// Vite inlines VITE_* at build time, so a missing value means the build was
+// made without it: say so loudly instead of silently guessing a host.
+const envBase = import.meta.env.VITE_API_URL;
+if (!envBase) {
+  console.error('[api] VITE_API_URL is not set — add it to .env.production before building (see DEPLOY.md).');
+}
+let baseURL = envBase || 'http://localhost:8000/api/';
 if (!baseURL.endsWith('/api') && !baseURL.endsWith('/api/')) {
   baseURL = baseURL.replace(/\/$/, '') + '/api/';
 }
